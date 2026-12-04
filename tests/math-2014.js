@@ -1,0 +1,104 @@
+const assert=require('node:assert/strict');
+const {launch,openPage,login,BASE}=require('./lib');
+(async()=>{
+  assert(['localhost','127.0.0.1'].includes(new URL(BASE).hostname));
+  const b=await launch();
+  try{
+  const {page,errs}=await openPage(b,{project:'classic',storage:{'comik:cookies:ok':'1','comik:hint:setting':'1'}});
+  await login(page,'hinoma');await page.evaluate(async()=>{setProject('classic');await parseBestiary();});
+  await page.waitForFunction(()=>ARCHIVE.some(c=>c.id==='b-tarrasque')&&ARCHIVE.some(c=>c.id==='srd-volshebnik'));
+  const data=await page.evaluate(async()=>{
+    const host=document.createElement('div');document.body.append(host);
+    const val=(id,v)=>{let el=host.querySelector('#audit-'+id);if(!el){el=document.createElement('input');el.id='audit-'+id;host.append(el)}el.value=v;return el};
+    val('role','Монах');val('armor','Без доспеха');val('ab-dex',16);val('ab-wis',16);val('ab-str',18);val('ab-con',8);val('prof','+2');val('ac','');const shield=val('shield','');shield.type='checkbox';shield.checked=true;
+    const ac=()=>{edCalcAC('audit');return pval('audit-ac')};const result={monkShield:ac()};val('armor','Щит');result.shieldListedTwice=ac();shield.checked=false;result.shieldOnly=ac();
+    const wrap=document.createElement('div');wrap.id='audit-wpns';wrap.innerHTML=wpnRowHtml({});host.append(wrap);
+    const inp=wrap.querySelector('.w-n');for(const id of ['srd-drotik','srd-duhovaya-trubka','srd-dlinnyy-mech']){
+      const card=ARCHIVE.find(c=>c.id===id);if(card){wpnFillFrom(inp,card);result[id]=[wrap.querySelector('.w-b').value,wrap.querySelector('.w-d').value]}
+    }
+    val('role','Волшебник');val('level',2);hpRollsInit({hpRolls:{2:1}});featInit([]);result.hpRoll1=edHpTotal('audit');
+    edHpRollSet('audit',2,'20');result.hpRoll20=edHpTotal('audit');
+    result.artificer=[4,9,10,13,14].map(l=>cantripsKnownFor('Изобретатель',l));
+    result.paladin1=spLimitsFor(['Паладин'],{},1,{cha:'16'}).prepMax;
+    SP_PFX='audit';SP={cls:['Волшебник'],lvls:{'Волшебник':1},known:[],prep:[]};
+    const high=spAvail().find(c=>spellLvlOf(c)===9);result.spell9=high?.title||null;
+    val('ab-int',16); result.book1=spSpellLimits().knownMax===Infinity;
+    result.tarDice=parseDice('33d20+330');result.deathHit=trkHpCalc(0,0,20,1,true);
+    const goblin=ARCHIVE.find(c=>c.id==='srd-goblin');result.goblin=beastStat(goblin).hp;
+    const a=ARCHIVE.find(c=>c.id==='b-assassin');if(a)result.assassin=beastActions(a).filter(x=>x.atk!=null).map(x=>[x.name,x.dmg,x.dmg2]);
+    const race=ARCHIVE.find(c=>c.title==='Генази'&&c.sub==='races');
+    const oldPB=PB;PB={...PB,race:race.id,subrace:'Огненный',b2:'',b1:'int',b1c:''};
+    result.genasi=pbBonuses();PB=oldPB;
+    result.tiefling=raceMagic('Тифлинг','');
+    result.zeroDice=parseDice('0d6');
+    result.prof=Array.from({length:20},(_,i)=>profByLvl(i+1));
+    result.diceMods=Array.from({length:30},(_,i)=>abilModNum(i+1));
+    result.control=[trkHpCalc(8,3,12,5,true),trkHpCalc(8,3,12,9,false)];
+    result.single=edPactInfo(3);result.coreGroups=FX_DATA.map(x=>[x[0],x[1].length]);
+    const key='classic::hinoma', ch={id:'audit-local',name:'Проверка',owner:currentTag(),level:'2',role:'Колдун',prof:'+2',hp:'13',hd:'2к8',abil:{cha:16,con:12},slots:{1:{max:2,used:1}},spellcasting:{cls:['Колдун'],lvls:{'Колдун':2},known:[],prep:[]}};
+    CHARS_ALL.classic.push(ch);bindGameData();
+    const me={charId:ch.id,name:ch.name,hp:0,ds:{s:2,f:0}};
+    TRK_SHARED[key]={active:true,list:[me],owner:currentTag(),project:'classic',at:Date.now()};
+    dsApply(key,me,3,0,true);result.thirdSave={hp:me.hp,ds:me.ds||null};
+    LVLUP={id:ch.id,to:3};await applyLevelUp();result.pactLevelUp={slots:JSON.parse(JSON.stringify(ch.slots)),hp:ch.hp,hd:ch.hd};
+    ch.spellcasting={cls:['Колдун','Волшебник'],lvls:{'Колдун':1,'Волшебник':3},known:[],prep:[]};
+    ch.slots={1:{max:5,used:5},2:{max:2,used:2}};trkRest(ch.id,'short');result.shortRest=JSON.parse(JSON.stringify(ch.slots));
+    result.paladinPact=magicPools([{cls:'Паладин',lvl:3},{cls:'Колдун',lvl:1}]);
+    result.thirdSlots=magicPools([{cls:'Воин',sub:'Мистический Рыцарь',lvl:3}]);
+    result.bard=skillMastery(0,3,[{cls:'Бард',lvl:5}]);
+
+    result.long1=trkRest(ch.id,'long',{hour:26,eligible:true,meal:true,recover:{}});
+    result.long2=trkRest(ch.id,'long',{hour:27,eligible:true,meal:true,recover:{}});
+    result.archiveHp=beastStat(ARCHIVE.find(c=>c.id==='b-tarrasque')).hp;
+    result.crit=critDamage('2d6+3');
+    result.coins=charCoins({money:'12 зм 5 см'},'classic');
+    result.noExtraOptions=pbAsiEff(race,'Огненный').choose1;
+    const mage={cls:['Волшебник'],lvls:{'Волшебник':1},known:[],prep:[]};
+    const context={sc:mage,classes:[{cls:'Волшебник',lvl:1}],level:1,abil:{int:16},origin:'',subrace:''};
+    result.wishSources=spellSources(ARCHIVE.find(c=>c.title==='Исполнение желаний'),context);
+    result.chronology=classHistory({level:4,role:'Воин',mc:{cls:'Волшебник',lvl:2},levelClasses:['Воин','Волшебник','Воин','Волшебник']});
+    const ownerSheet={id:'x',role:'Волшебник',level:'2',mc:{cls:'Жрец',lvl:1,subcls:'Домен Жизни'},origin:'Тифлинг',abil:{int:16,wis:16},spellcasting:{cls:['Волшебник','Жрец'],lvls:{'Волшебник':1,'Жрец':1},known:[],prep:[]}};
+    const ctx=spellContextOf(ownerSheet);ctx.sc=grantedBook(ctx);
+    const bless=ARCHIVE.find(e=>e.id==='sp-bless');result.autoLife=ctx.sc.known.includes(bless.id)&&spellAlways(bless,ctx);
+    result.prepPerClass=[classPrepCap('Волшебник',ctx),classPrepCap('Жрец',ctx)];
+    const clericSpells=ARCHIVE.filter(e=>e.cat==='spells'&&spellLvlOf(e)===1&&spellSources(e,ctx).includes('Жрец')&&!ctx.sc.grants.includes(e.id)).slice(0,5);
+    ctx.sc.source={...ctx.sc.source,...Object.fromEntries(clericSpells.map(e=>[e.id,'Жрец']))};
+    ctx.sc.prep=clericSpells.slice(0,4).map(e=>e.id);
+    result.clericFull=canPrepare(clericSpells[4].id,ctx);
+    const multiSpell=clericSpells[0],localBook={...ctx.sc,source:{[multiSpell.id]:'Жрец'},extra:{[multiSpell.id]:['Волшебник']},known:[multiSpell.id],prep:[],preparedBy:{}},dualCtx={...ctx,sc:localBook};
+    result.dualPrep=[setPrepared(multiSpell,dualCtx,'Жрец'),setPrepared(multiSpell,dualCtx,'Волшебник'),...localBook.preparedBy[multiSpell.id]];
+    result.spellFilterTie=spellSources(ARCHIVE.find(e=>e.id==='srd-ukazanie'),{...context,origin:'Эльф',subrace:'Высший эльф'}).includes('Наследие');
+    result.innate5=grantedBook(spellContextOf({...ownerSheet,level:5})).known.includes('srd-adskoe-vozmezdie');
+    const slotsPc={role:'Колдун',level:4,mc:{cls:'Волшебник',lvl:3},slots:{1:{max:5,used:0}}};
+    toggleSlot(slotsPc,1,4);result.spentPact=slotsPc.slots[1].pactUsed;
+    toggleSlot(slotsPc,1,0);result.sharedPools=slotsPc.slots[1].used;
+    result.poison=beastActions(a).find(row=>row.name==='Короткий меч')?.extras;
+    result.unconscious=breaksConcentration('Без сознания');
+    result.initiativeOrder=trkOrder([{name:'пусто',init:null},{name:'ноль',init:0},{name:'минус',init:-1}]).map(x=>x.name);
+    result.imported=sanitizeImportedChar({...ownerSheet,levelClasses:['Волшебник','Жрец'],spellcasting:ctx.sc,hitDiceSpent:{6:1},slots:{1:{max:3,used:2,pactUsed:1}}});
+    const sword=ARCHIVE.find(e=>e.id==='srd-dlinnyy-mech'), dart=ARCHIVE.find(e=>e.id==='srd-drotik'),pipe=ARCHIVE.find(e=>e.id==='srd-duhovaya-trubka');
+    const wc={role:'Волшебник',level:1,prof:'+2',abil:{str:18,dex:16}};
+    result.weapons=[weaponNumbers(wc,sword,'auto'),weaponNumbers(wc,dart,'yes'),weaponNumbers(wc,pipe,'no')];
+    result.directInit= (()=>{const before=TRK.list;TRK.list=[];trkAddChar(ch.id);const v=TRK.list[0].init;TRK.list=before;return v})();
+    result.dwarf=(()=>{val('role','Воин');val('origin','Человек');val('speed','');val('armor','Кольчуга');val('ab-str',10);edSpeedAuto('audit');return pval('audit-speed')})();
+    host.remove();return result;
+  });
+
+  assert.equal(data.hpRoll1,6);assert.equal(data.hpRoll20,10);assert.equal(data.monkShield,'15');assert.equal(data.shieldOnly,'15');assert.equal(data.shieldListedTwice,'15');
+  assert.equal(data.tarDice.c,33);assert.equal(data.zeroDice,null);assert.equal(data.genasi.int,1);assert.equal(data.noExtraOptions,0);assert.equal(data.tiefling.cantrips,1);
+  assert.deepEqual(data.artificer,[2,2,3,3,4]);assert.equal(data.paladin1,0);assert.equal(data.spell9,null);assert.equal(data.book1,true);
+  assert.deepEqual(data.pactLevelUp.slots,{'2':{max:2,used:1,pactUsed:1}});assert.equal(data.pactLevelUp.hp,'19');assert.equal(data.pactLevelUp.hd,'3к8');
+  assert.equal(data.shortRest['1'].used,4);assert.equal(data.shortRest['2'].used,2);
+  assert.equal(data.thirdSave.hp,1);assert.equal(data.long1,true);assert.match(data.long2,/24/);
+  assert.equal(data.paladinPact.slots[0],3);assert.equal(data.paladinPact.pact.count,1);assert.equal(data.thirdSlots.slots[0],2);assert.equal(data.bard,1);
+  assert.match(data.archiveHp,/676/);assert.match(data.archiveHp,/33[dк]20\)/i);assert.equal(data.crit,'4d6+3');assert.equal(data.coins.gp,'12');assert.equal(data.coins.sp,'5');
+  assert.deepEqual(data.wishSources,[]);assert.deepEqual(data.chronology,['Воин','Волшебник','Воин','Волшебник']);
+  assert.deepEqual(data.dualPrep,[true,true,'Жрец','Волшебник']);assert.ok(data.autoLife);assert.deepEqual(data.prepPerClass,[4,4]);assert.equal(data.clericFull,false);assert.equal(data.spellFilterTie,false);assert.ok(data.innate5);
+  assert.equal(data.spentPact,1);assert.equal(data.sharedPools,2);assert.ok(data.poison.some(p=>p.mode==='save'&&p.expr==='7d6'&&p.half));
+  assert.ok(data.unconscious);assert.deepEqual(data.initiativeOrder,['ноль','минус','пусто']);
+  assert.deepEqual(data.imported.levelClasses,['Волшебник','Жрец']);assert.equal(data.imported.slots[1].pactUsed,1);
+  assert.equal(data.imported.spellcasting.source['sp-bless'],'Умение: Жрец');
+  assert.equal(data.weapons[0].b,'+4');assert.equal(data.weapons[1].b,'+6');assert.equal(data.weapons[2].d,'4 колющий');assert.equal(data.directInit,null);assert.equal(data.dwarf,'20 фт.');
+  assert.deepEqual(errs,[]);console.log('ИТОГ: лист, классы, магия, отдых, бой и исключения проверены');
+  }finally{await b.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

@@ -106,7 +106,8 @@ async function verifyCards(page) {
   const city=await card(page,'legacy','cms2q5rxb');
   assert.equal(await city.locator('.sec li').count(),6);
   assert.match(await city.locator('.body').textContent(),/Свободного совета/);
-  await city.getByText('Описание из Архива',{exact:true}).click();
+  await city.getByRole('combobox',{name:'Перейти к разделу'}).selectOption({label:'Описание из Архива'});
+  assert.equal(await city.locator('.body details').evaluate(el=>el.open),true);
   assert.match(await city.locator('.body details').innerText(),/родину/);
   const wizard=await card(page,'classic','srd-volshebnik');
   await wizard.locator('[data-ar=level]').selectOption('2');
@@ -116,7 +117,7 @@ async function verifyCards(page) {
   await tp.locator('[data-ar=row]').selectOption('6');
   assert.match(await tp.locator('tbody tr:visible').innerText(),/51-100/);
   const shield=await card(page,'classic','srd-schit');
-  await shield.getByText('Сравнить с другим предметом',{exact:true}).click();
+  await shield.locator('summary').filter({hasText:'Сравнить с другим предметом'}).click();
   await shield.locator('[data-ar=compare]').selectOption('srd-kolchuga');
   assert.match(await shield.locator('[data-ar-comparison]').innerText(),/Кольчуга/);
   assert.match(await shield.innerText(),/Бонусы от нескольких щитов не складываются/);

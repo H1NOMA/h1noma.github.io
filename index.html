@@ -2843,7 +2843,7 @@
   .wpn-head,.wpn-vh{display:grid;grid-template-columns:1.2fr .6fr 1fr 1fr 38px;gap:8px;font-family:var(--f-mono);font-size:.56rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:6px 0 2px}
   .wpn-vh{grid-template-columns:1.2fr .6fr 1fr 1fr;margin:0 0 4px}
   .wpn-row{display:grid;grid-template-columns:1.2fr .6fr 1fr 1fr 38px;gap:8px;margin-top:8px}
-  .wpn-row input{min-width:0;width:100%}
+  .wpn-row input{min-width:0;width:100%}.wpn-mastery{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:.75rem;color:var(--dim)}.wpn-mastery select{width:auto}.pass-range{display:block;color:var(--dim);font-size:.7rem}
   .wpn-view{border:var(--hair) solid var(--line);border-radius:11px;padding:9px 11px}
   .wpn-vr{display:grid;grid-template-columns:1.2fr .6fr 1fr 1fr;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:.88rem;color:var(--txt)}
   .wpn-vr:first-of-type{border-top:none}
@@ -4009,6 +4009,12 @@ html.is-web .app-cta:not([hidden]){display:flex}
 .ar-card{min-width:0;container-type:inline-size;--ar-fill:var(--surface2);overflow-wrap:anywhere}
 .ar-card .top{padding-inline-end:70px}
 .ar-card .dos-sheet{margin-top:12px;padding:clamp(12px,3%,20px);box-shadow:none}
+.rest-panel{width:min(440px,94vw);max-height:85dvh;overflow:auto;background:var(--bg2);color:var(--txt);border:1px solid var(--line2);border-radius:12px;padding:22px}.rest-panel::backdrop{background:#0009}.rest-panel label,.rest-panel output{display:block;margin:10px 0}.rest-panel input[type=number]{display:block;width:100%}.rest-panel [data-spend]{margin:4px;padding:7px}.rest-panel input[type=checkbox]{width:auto}
+.ar-jump{margin:12px 0 16px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;color:var(--dim);font-size:.8rem}
+.ar-jump select{max-width:100%;min-width:0;background:var(--bg2);color:var(--txt);padding:8px;border:1px solid var(--line2);border-radius:7px}
+.ar-card [data-ar-jump]{scroll-margin-top:12px}
+.ar-quick{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--txt);font-size:.8rem;margin:6px 0}
+.ar-term{display:block;color:var(--txt);margin-bottom:3px}.ar-quick small{color:var(--dim)}
 .ar-card .dos-head{align-items:center}
 .ar-card .dos-img{margin:0;transform:none;box-shadow:none;max-width:32%}
 .ar-card .dos-kick{letter-spacing:.12em}
@@ -6637,6 +6643,45 @@ function secHay(e){
   catch(_){ return s; }
   return s;
 }
+function archiveText(value){
+  if(typeof value!=='string')return value;
+  if(/^\s*—\s*$/.test(value))return '·';
+  return value.replace(/([Ее]сли) цель — существо/g,'$1 целью является существо')
+    .replace(/([Пп]ри (?:успехе|провале|промахе|попадании)) — /g,'$1 ')
+    .replace(/(^|[.!?]\s+)(КД|Хиты|Длительность|Дистанция|Цена|Стоимость|Скорость) — /g,'$1$2: ')
+    .replace(/(\d)\s*—\s*(\d)/g,'$1–$2')
+    .replace(/(^|\n)\s*—\s+/g,'$1– ')
+    .replace(/\s+—\s+(?=(?:если|когда|пока|чтобы|потому)\s)/gi,', ')
+    .replace(/\s+—\s+/g,' – ');
+}
+function archiveReadTools(root){
+  if(!root)return;
+  for(const p of root.querySelectorAll('.ar-prose p')){
+    if(p.childNodes.length!==1)continue;
+    const match=/^([А-ЯЁ][^.!?\n—:]{1,60}) — это ([а-яё][\s\S]+)$/.exec(p.textContent);
+    if(match){const term=document.createElement('strong');term.className='ar-term';term.textContent=match[1];const text=match[2];p.replaceChildren(term,document.createTextNode(text[0].toLocaleUpperCase('ru')+text.slice(1)));}
+  }
+  const walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  for(let n=walk.nextNode();n;n=walk.nextNode()){
+    if(n.nodeValue.includes('—')&&!n.parentElement.closest('input,textarea,code,script,style,template,option'))n.nodeValue=archiveText(n.nodeValue);
+  }
+  const heads=[...root.querySelectorAll('details.sec > summary,section.sec > h4,.ar-widget > h3,.ar-details > summary')];
+  if(heads.length<3)return;
+  const nav=document.createElement('label');nav.className='ar-jump';nav.append('Перейти к разделу');
+  const select=document.createElement('select');select.setAttribute('aria-label','Перейти к разделу');select.setAttribute('onchange','archiveJump(this)');
+  select.add(new Option('Выбрать раздел',''));heads.forEach((head,i)=>{head.dataset.arJump=String(i);select.add(new Option(head.textContent.trim(),String(i)));});
+  nav.append(select);const top=root.querySelector('.dossier')||root.querySelector('h2');top?.after(nav);
+}
+function archiveJump(select){
+  const root=select.closest('.ar-card'),key=select.value;if(!root||key==='')return;
+  const target=root.querySelector('[data-ar-jump="'+Number(key)+'"]');if(!target)return;
+  for(let n=target.parentElement;n&&n!==root;n=n.parentElement)if(n.tagName==='DETAILS')n.open=true;
+  target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start'});select.value='';
+}
+function archiveQuickFacts(e){
+  const fields=e.sub==='bestiary'?['КД','Хиты','Опасность']:e.cat==='spells'?['Время накладывания','Дистанция']:e.sub==='weapons'?['Урон','Свойства']:e.sub==='armor'?['Класс Доспеха','КД']:e.sub==='classes'?['Кость Хитов','Главная характеристика']:[];
+  return fields.map(k=>e.dossier?.find(r=>r.k===k)).filter(r=>r&&String(r.v??'').trim()&&String(r.v).length<=52).slice(0,2).map(r=>`<span><small>${esc(r.k)}</small> ${esc(archiveText(r.v))}</span>`).join('');
+}
 function renderCardList(){
   const el=document.getElementById('cards');
   // на главной архива список пуст, пока не ищут; при вводе — глобальный поиск по всем разделам
@@ -6658,9 +6703,9 @@ function renderCardList(){
     // Пусто по фильтру — это одно, а «справочник не скачался» — совсем другое:
     // раньше отказ сети выглядел как честно пустая категория, и ГМ за столом
     // решал, что базы просто нет.
-    const why = (SEC_Q||secFiltCount()) ? '[ ПУСТО ] Ничего не найдено по фильтру'
+    const why = (SEC_Q||secFiltCount()) ? 'По этим условиям ничего нет. Измените запрос или снимите фильтры.'
       : (DATA_LOAD_FAILED ? '[ НЕ ЗАГРУЗИЛОСЬ ] Справочник не скачался — проверь связь и обнови страницу'
-                          : '[ ПУСТО ] В этой категории пока нет записей');
+                          : 'В этой категории пока нет записей.');
     el.innerHTML=`<div class="empty">${why}</div>`; el.dataset.cardSig=''; return; }
   const total=list.length;
   if(total>SEC_SHOWN) list=list.slice(0,SEC_SHOWN);
@@ -6670,14 +6715,16 @@ function renderCardList(){
   el.dataset.cardSig=sig;
   el.innerHTML = list.map(e=>{
     const c=catById(e.cat), s=subById(e.cat,e.sub);
-    const badge = e.status==='official'?`<span class="badge official">Канон</span>`:`<span class="badge">Сообщество</span>`;
+    const settingRule=e.srcbook==='HB'||/Редакция КОМИК|под ASSIMILATION/i.test(e.src||'');
+    const badge = e.status==='official'?`<span class="badge official">${settingRule?'Материал сеттинга':'Канон'}</span>`:`<span class="badge">Сообщество</span>`;
     const tags=(e.tags||[]).slice(0,2).map(t=>`<span class="tag">#${esc(t)}</span>`).join('');
     const bk=srcBookOf(e);
     return `<article class="card${e.img?' has-img':''}" tabindex="0" onclick="openModal('${e.id}')" onkeydown="if(event.key==='Enter')openModal('${e.id}')">
       ${e.img?`<span class="cimg">${imgTag(e.img,'alt="" loading="lazy" decoding="async"')}</span>`:''}
       <div class="top">${cardIcon(e,20)}<span class="clabel">${esc((s||c).label)}</span>${isBookmarked(e.id)?'<span class="bm-mini" title="В закладках">⚑</span>':''}</div>
-      <h3>${esc(e.title)}</h3>
-      <div class="snip">${esc(e.body)}</div>
+      <h3>${esc(archiveText(e.title))}</h3>
+      <div class="snip">${esc(archiveText(e.body))}</div>
+      ${(()=>{const v=archiveQuickFacts(e);return v?`<div class="ar-quick">${v}</div>`:'';})()}
       <div class="foot">${badge}${bk?`<span class="src-mini">${bk}</span>`:''}${tags}</div>
     </article>`;
   }).join('') + (total>SEC_SHOWN?`<button class="btn ghost sec-more" onclick="secMore()">Показать ещё (${total-SEC_SHOWN})</button>`:'');
@@ -6767,7 +6814,7 @@ function maRenderCards(){
     const bk=srcBookOf(e);
     return `<button class="ma-card" onclick="openModal('${e.id}')">
       <span class="mc-lbl">${cardIcon(e,14)}<span>${esc((s||c).label)}</span>${bk?`<span class="mc-src">${esc(bk)}</span>`:''}</span>
-      <h4>${esc(e.title)}</h4>
+      <h4>${esc(archiveText(e.title))}</h4>
     </button>`;
   }).join('') + (total>MA_SHOWN?`<button class="btn ghost sec-more" style="width:100%" onclick="maMore()">Показать ещё (${total-MA_SHOWN})</button>`:'');
 }
@@ -7063,7 +7110,10 @@ function openModal(id, overlay){
   // у бестиария характеристики уходят в статблок-сетку — из «строчного» досье их убираем
   const injuries=archiveView.injuries(e);
   const attacks=archiveView.attacks(e);
-  const facts=list=>list.map(r=>`<div class="dos-row"><dt class="k">${esc(r.k)}</dt><dd class="v">${esc(r.v)}</dd></div>`).join('');
+  const facts=list=>list.map(r=>{
+    const v=e.sub==='bestiary'&&r.k==='Атаки'&&typeof r.v==='string'?r.v.replace(/([+−-]\d+)\s+\((\d+\s*[dк]\s*\d+(?:\s*[+−-]\s*\d+)?)\)/gi,'$1 к попаданию, урон $2'):r.v;
+    return `<div class="dos-row"><dt class="k">${esc(r.k)}</dt><dd class="v">${esc(v)}</dd></div>`;
+  }).join('');
   const hasFact=v=>v!=null && String(v).trim()!=='' && !/^[-–—]+$/.test(String(v).trim());
   const dossier=(e.dossier||[]).filter(r=>r && (r.k||r.v!=null));
   const beast=e.sub==='bestiary', spell=e.cat==='spells';
@@ -7209,6 +7259,7 @@ function openModal(id, overlay){
     ${extraFacts.length||(beast&&showBody)?archiveView.details(beast?'О существе':'Сведения о заклинании',(extraFacts.length?`<dl class="dos-rows">${facts(extraFacts)}</dl>`:'')+(beast&&showBody?archiveView.narrative(e):'')):''}
     <div class="foot">${badge}${tags}<span class="src">${who}${srcChip(e)}${esc(cleanSrc(e.src))}</span></div>
     ${(isDev() && !overlay)?`<div class="chrono-tools"><button class="btn ghost" onclick="openCardEditor('${e.id}')">Редактировать</button></div>`:''}</article>`;
+  archiveReadTools(document.getElementById(overlay?'modal2':'modal').querySelector('.ar-card'));
   // другая карточка при уже открытой модалке — читаем с начала; перерисовка той же (pickArch) прокрутку не трогает
   if(!overlay){
     if(openModal._last!==id){ document.getElementById('modal').scrollTop=0; document.getElementById('scrim').scrollTop=0; }
@@ -10194,12 +10245,13 @@ function bindProfAuto(p){
 
 /* --- оружие: строки с графами название / бонус-СЛ / урон / заметки --- */
 function wpnRowHtml(w){ w=w||{};
-  return `<div class="wpn-row" data-wid="${esc(w.id||'')}">
-    <input class="w-n" placeholder="Название" maxlength="40" value="${esc(w.n||'')}" autocomplete="off" oninput="itemSuggest(this,'weapons')" onfocus="itemSuggest(this,'weapons')" onblur="itemSugBlur()">
-    <input class="w-b" placeholder="Бонус" maxlength="10" value="${esc(w.b||'')}">
-    <input class="w-d" placeholder="Урон" maxlength="30" value="${esc(w.d||'')}">
+  return `<div class="wpn-row" data-wid="${esc(w.id||'')}" data-auto="${w.auto?1:0}">
+    <input class="w-n" placeholder="Название" maxlength="40" value="${esc(w.n||'')}" autocomplete="off" oninput="this.parentNode.dataset.auto=0;this.parentNode.dataset.wid='';itemSuggest(this,'weapons')" onfocus="itemSuggest(this,'weapons')" onblur="itemSugBlur()">
+    <input class="w-b" oninput="this.parentNode.dataset.auto=0;this.parentNode.querySelector('.w-mode').textContent='Вручную'" placeholder="Бонус" maxlength="10" value="${esc(w.b||'')}">
+    <input class="w-d" oninput="this.parentNode.dataset.auto=0;this.parentNode.querySelector('.w-mode').textContent='Вручную'" placeholder="Урон" maxlength="30" value="${esc(w.d||'')}">
     <input class="w-x" placeholder="Заметки" maxlength="60" value="${esc(w.x||'')}">
     <button type="button" class="ce-x" onclick="this.parentNode.remove()" aria-label="Убрать">✕</button>
+    <div class="wpn-mastery"><span class="w-mode">${w.auto?'По листу':'Вручную'}</span><button type="button" class="btn ghost sm" onclick="const row=this.closest('.wpn-row'),w=ARCHIVE.find(e=>e.id===row.dataset.wid);if(w)wpnFillFrom(row.querySelector('.w-n'),w);else toast('Сначала выберите оружие из Архива')">Пересчитать</button><label>Владение <select class="w-prof" onchange="const r=this.closest('.wpn-row'),w=ARCHIVE.find(x=>x.id===r.dataset.wid);if(w)wpnFillFrom(r.querySelector('.w-n'),w)"><option value="auto">По листу</option><option value="yes" ${w.mastery==='yes'?'selected':''}>Есть</option><option value="no" ${w.mastery==='no'?'selected':''}>Нет</option></select></label></div>
   </div>`;
 }
 /* выбор оружия/брони из архива (datalist) + расчёт КД по правилам 5e */
@@ -10263,32 +10315,41 @@ function itemSugPick(id, kind){
 }
 /* заполнить строку оружия из карточки архива: название + бонус атаки + урон.
    Бонус и добавка к урону считаются от характеристики (СИЛ/ЛОВ) и мастерства. */
-function wpnFillFrom(inp, w){
-  const row=inp.closest('.wpn-row'); if(!row) return;
-  const dos={}; (w.dossier||[]).forEach(r=>dos[r.k]=r.v);
-  inp.value=w.title; row.dataset.wid=w.id||'';   // запоминаем id из архива — для перехода к карточке при просмотре
-  const p=edPrefixOf(inp);
-  const props=((dos['Свойства']||'')+' '+(w.kicker||'')).toLowerCase();
-  const ranged=/дальноб/.test((w.kicker||'').toLowerCase());
-  const finesse=/фехтовальн/.test(props);
-  let mod=0, prof=0;
-  if(p){
-    const strM=abilModNum(pval(p+'-ab-str')), dexM=abilModNum(pval(p+'-ab-dex'));
-    mod = ranged ? dexM : finesse ? Math.max(strM,dexM) : strM;
-    if(isNaN(mod)) mod=0;
-    let pv=parseInt(String(pval(p+'-prof')).replace(/[^\d-]/g,''),10);
-    if(isNaN(pv)){ const lv=parseInt(pval(p+'-level'),10); pv=isNaN(lv)?2:profByLvl(lv); }
-    prof=pv;
-  }
-  const bEl=row.querySelector('.w-b');
-  if(bEl){ const atk=prof+mod; bEl.value=(atk>=0?'+':'')+atk; }
-  const dEl=row.querySelector('.w-d');
-  if(dEl){
-    let dmg=String(dos['Урон']||'').trim();
-    if(dmg && mod) dmg=dmg.replace(/(\d+\s*[dкk]\s*\d+)/i, m=> m+(mod>0?'+'+mod:''+mod));
-    dEl.value=dmg.slice(0,30);
-  }
+function weaponMastery(c,w,setting){
+  if(setting&&setting!=='auto')return setting==='yes';
+  const base=edClassCard(c.role), listed=(base?.dossier||[]).find(r=>r.k==='Владение')?.v||'';
+  const words=(String(c.profs||'')+' '+listed).toLowerCase().replace(/ё/g,'е');
+  const name=w.title.toLowerCase().replace(/ё/g,'е'), martial=/воинск/i.test(w.kicker||''), kind=martial?'воинск':'прост';
+  if(new RegExp(kind+'[а-я]* (?:и (?:прост|воинск)[а-я]* )?оруж').test(words)||words.includes(name))return true;
+  const stem=name.split(' ').map(word=>word.replace(/(?:ый|ий|ая|ое|ь|а|я)$/,'')).filter(Boolean);
+  if(stem.length&&stem.every(k=>words.includes(k)))return true;
+  if(['Высший эльф','Лесной эльф'].includes(c.subrace)&&['длинный меч','короткий меч','короткий лук','длинный лук'].includes(name))return true;
+  if(c.subrace==='Тёмный эльф (дроу)'&&['рапира','короткий меч','ручной арбалет'].includes(name))return true;
+  if(c.origin==='Дварф'&&['боевой топор','ручной топор','лёгкий молот','боевой молот'].includes(name))return true;
+  return ['Воин','Варвар','Паладин','Следопыт'].includes(c.mc?.cls)||!martial&&['Колдун','Монах'].includes(c.mc?.cls);
 }
+function weaponNumbers(c,w,setting){
+  const dos=Object.fromEntries((w.dossier||[]).map(r=>[r.k,r.v])), str=abilModNum(c.abil?.str),dex=abilModNum(c.abil?.dex);
+  const mod=/фехтовальн/i.test(dos['Свойства']||'')?Math.max(str,dex):/дальноб/i.test(w.kicker||'')?dex:str;
+  const pb=parseInt(c.prof,10),b=fmtBonus(mod+(weaponMastery(c,w,setting)?(Number.isFinite(pb)?pb:profByLvl(Number(c.level)||1)):0));
+  let d=String(dos['Урон']||'').trim();
+  if(mod&&/^\d+(?=\s)/.test(d))d=d.replace(/^\d+/,n=>String(Math.max(0,Number(n)+mod)));
+  else if(mod)d=d.replace(/(\d+\s*[dкk]\s*\d+)/i,m=>m+fmtBonus(mod));
+  return {b,d:d.slice(0,30)};
+}
+function refreshWpns(p){document.querySelectorAll('#'+p+'-wpns .wpn-row[data-auto="1"]').forEach(row=>{
+  const w=ARCHIVE.find(e=>e.id===row.dataset.wid);if(w)wpnFillFrom(row.querySelector('.w-n'),w);
+});}
+function wpnFillFrom(inp,w){
+  const row=inp.closest('.wpn-row');if(!row)return;
+  inp.value=w.title;row.dataset.wid=w.id||'';row.dataset.auto='1';
+  const p=edPrefixOf(inp), c={role:pval(p+'-role'),mc:edMc(p),profs:pval(p+'-profs'),prof:pval(p+'-prof'),level:pval(p+'-level'),
+    abil:{str:pval(p+'-ab-str'),dex:pval(p+'-ab-dex')},origin:pval(p+'-origin'),subrace:pval(p+'-subrace')};
+  const {b,d}=weaponNumbers(c,w,row.querySelector('.w-prof')?.value);
+  row.querySelector('.w-b').value=b;row.querySelector('.w-d').value=d;
+  const badge=row.querySelector('.w-mode');if(badge)badge.textContent='По листу';
+}
+
 function armorInfo(title){
   if(!title) return null;
   const t=String(title).trim().toLowerCase();
@@ -10303,29 +10364,27 @@ function armorInfo(title){
 }
 /* КД считается сам только когда выбран доспех (из архива) и/или щит — иначе ручной ввод не трогаем.
    Введённое руками значение (data-manual) не перетирается вовсе — до тех пор, пока поле не очистят. */
+function formClasses(p){
+  const level=Math.max(1,parseInt(pval(p+'-level'),10)||1), mc=edMc(p);
+  return [{cls:pval(p+'-role'),lvl:level-(mc?.lvl||0),sub:pval(p+'-subcls')},...(mc?[{cls:mc.cls,lvl:mc.lvl,sub:mc.subcls||''}]:[])];
+}
 function edCalcAC(p){
+  edSpeedAuto(p);
   const acIn=document.getElementById(p+'-ac');
   if(acIn && acIn.dataset.manual==='1') return;             // ручной КД — не трогаем никогда
   const armVal=(pval(p+'-armor')||'').trim();
-  const sh=document.getElementById(p+'-shield'); const hasShield=!!(sh&&sh.checked);
-  const noArmor=/без\s*доспех|без\s*брон|no\s*armor|unarmored/i.test(armVal);
-  const arm=(armVal && !noArmor)?armorInfo(armVal):null;
-  if(!arm && !noArmor && !(hasShield && !armVal)) return;   // не распознанный доспех и не «без доспеха» — ручной КД не трогаем
-  const dex=abilModNum(pval(p+'-ab-dex'));
-  let ac;
-  if(!arm){
-    // без доспеха: 10 + Лов; у Варвара безоружная защита +Тел, у Монаха +Мдр
-    ac=10+dex;
-    if(noArmor){
-      const role=(pval(p+'-role')||'').toLowerCase();
-      if(/варвар|barbarian/.test(role)) ac+=abilModNum(pval(p+'-ab-con'));
-      else if(/монах|monk/.test(role)) ac+=abilModNum(pval(p+'-ab-wis'));
-    }
+  const arm=armorInfo(armVal), shield=arm?.type==='shield'||!!pf(p+'-shield')?.checked;
+  if(armVal&&!arm&&!/без\s*(доспех|брон)|unarmored|no armor/i.test(armVal)) return;
+  const dex=abilModNum(pval(p+'-ab-dex')), classes=formClasses(p);
+  let ac=10+dex;
+  if(arm&&arm.type!=='shield'){
+    ac=arm.base+(arm.type==='heavy'?0:arm.type==='medium'?Math.min(dex,2):dex);
+  }else{
+    const defense=classes.find(c=>['Монах','Варвар'].includes(c.cls));
+    if(defense && (defense.cls==='Варвар'||!shield)) ac=Math.max(ac,10+dex+abilModNum(pval(p+'-ab-'+(defense.cls==='Варвар'?'con':'wis'))));
+    if(classes.some(c=>c.cls==='Чародей'&&/дракон/i.test(c.sub))) ac=Math.max(ac,13+dex);
   }
-  else if(arm.type==='heavy') ac=arm.base;
-  else if(arm.type==='medium') ac=arm.base+Math.min(dex,2);
-  else ac=arm.base+dex;                                  // лёгкий/по умолчанию
-  if(hasShield) ac+=2;
+  if(shield) ac+=2;
   const el=document.getElementById(p+'-ac'); if(el) el.value=String(ac);
 }
 /* ручной ввод КД: непустое значение помечается data-manual и переживает пересчёты;
@@ -10344,12 +10403,16 @@ function edAcSeedManual(p, c){
 }
 /* инициатива = модификатор Ловкости (в том же формате «+2»/«-1»);
    отличное от модификатора сохранённое значение считается ручным и не трогается */
+function skillMastery(rank,pb,classes){
+  return rank?rank*pb:classes.some(c=>c.cls==='Бард'&&c.lvl>=2)?Math.floor(pb/2):0;
+}
 function edAutoInit(p){
   const el=document.getElementById(p+'-init'); if(el===null) return;
-  const m=mod(pval(p+'-ab-dex')); if(m==='') return;
+  if(!pval(p+'-ab-dex')) return;
+  const m=fmtBonus(abilModNum(pval(p+'-ab-dex'))+skillMastery(0,profOf(p),formClasses(p)));
   if(el.dataset.manual==='1') return;
   const cur=el.value.trim();
-  if(cur && cur!==m && el.dataset.auto!=='1'){ el.dataset.manual='1'; return; }
+  if(cur && cur!==m && cur!==mod(pval(p+'-ab-dex')) && el.dataset.auto!=='1'){ el.dataset.manual='1'; return; }
   el.value=m; el.dataset.auto='1';
 }
 function edInitManual(p, el){
@@ -10358,8 +10421,15 @@ function edInitManual(p, el){
 }
 /* скорость из карточки выбранной расы — если поле пусто */
 function edSpeedAuto(p){
-  const s=document.getElementById(p+'-speed'); if(!s || s.value.trim()) return;
-  const spd=edRaceSpeed(p); if(spd) s.value=spd+' фт.';
+  const el=pf(p+'-speed'), base=edRaceSpeed(p);if(!el||!base)return;
+  if(el.dataset.manual==='1'||(el.value.trim()&&!el.dataset.auto&&parseInt(el.value,10)!==base))return;
+  const armor=armorInfo(pval(p+'-armor')), shield=!!pf(p+'-shield')?.checked||armor?.type==='shield';
+  const required=armor?.type!=='heavy'?0:/^кольчуга$/i.test(armor.title)?13:/наборн|латы|латный/i.test(armor.title)?15:0;
+  let speed=base;
+  if(required&&pval(p+'-origin')!=='Дварф'&&Number(pval(p+'-ab-str'))<required)speed-=10;
+  const monk=formClasses(p).find(x=>x.cls==='Монах')?.lvl||0;
+  if(monk>=2&&!shield&&(!armor||armor.type==='shield'))speed+=10+5*Math.floor((monk-2)/4);
+  el.value=Math.max(0,speed)+' фт.';el.dataset.auto='1';
 }
 function sheetWpnBlock(p, list){
   const L=sheetL();
@@ -10374,7 +10444,7 @@ function addWpnRow(p){ const c=document.getElementById(p+'-wpns'); if(c) c.inser
 function collectWpns(p){
   return [...document.querySelectorAll('#'+p+'-wpns .wpn-row')].map(r=>({
     n:r.querySelector('.w-n').value.trim(), b:r.querySelector('.w-b').value.trim(),
-    d:r.querySelector('.w-d').value.trim(), x:r.querySelector('.w-x').value.trim(), id:(r.dataset.wid||'')
+    d:r.querySelector('.w-d').value.trim(), x:r.querySelector('.w-x').value.trim(), id:(r.dataset.wid||''), auto:r.dataset.auto==='1', mastery:r.querySelector('.w-prof')?.value||'auto'
   })).filter(w=>w.n||w.b||w.d||w.x);
 }
 /* Сокровища в редакторе: предметы (те же c.inv, что копятся на доске) — редактируемый список */
@@ -10424,7 +10494,7 @@ function slotAdj(p,i,d){
 function collectSlots(old){
   const out={};
   for(let i=1;i<=9;i++){
-    if(SLOTS_TMP[i]>0) out[i]={max:SLOTS_TMP[i], used:Math.min((old&&old[i]&&old[i].used)||0, SLOTS_TMP[i])};
+    if(SLOTS_TMP[i]>0) out[i]={...(old?.[i]?.pactUsed!=null?{pactUsed:Math.min(old[i].pactUsed,SLOTS_TMP[i])}:{}),max:SLOTS_TMP[i], used:Math.min((old&&old[i]&&old[i].used)||0, SLOTS_TMP[i])};
   }
   return out;
 }
@@ -10434,24 +10504,18 @@ function slotsViewHtml(c){
   const s=c.slots||{}; const lvls=Object.keys(s).filter(k=>/^[1-9]$/.test(k)&&s[k]&&s[k].max>0).sort((a,b)=>a-b);
   if(!lvls.length) return '';
   const own=canEdit(c);
-  return `<div class="kv"><div class="k">Ячейки заклинаний${own?` <button class="btn ghost sm" style="margin-left:8px" onclick="restSlots('${c.id}')">Долгий отдых</button>`:''}</div>
+  return `<div class="kv"><div class="k">Ячейки заклинаний</div>
     <div class="v slots-view">${lvls.map(l=>`
       <div class="slot-line"><span class="slot-l">${l} круг</span><span class="pips">${Array.from({length:s[l].max},(_,i)=>
-        `<button class="pip${i<(s[l].used||0)?' used':''}"${own?` onclick="pipToggle('${c.id}',${l},${i})"`:' disabled'} aria-label="Ячейка"></button>`).join('')}</span></div>`).join('')}
+        `<button class="pip${slotButton(c,l,i).used?' used':''}"${own?` onclick="pipToggle('${c.id}',${l},${i})"`:' disabled'} title="${slotButton(c,l,i).label}" aria-label="${slotButton(c,l,i).label}">${slotButton(c,l,i).pact?'◇':''}</button>`).join('')}</span></div>`).join('')}
     </div></div>`;
 }
 function pipToggle(id,lvl,idx){
   const c=CHARS.find(x=>x.id===id); if(!c||!canEdit(c)) return;
   const s=c.slots&&c.slots[lvl]; if(!s) return;
-  s.used = (idx < (s.used||0)) ? idx : idx+1;   // тап по потраченной — вернуть, по свободной — потратить
+  toggleSlot(c,lvl,idx);   // тап по потраченной — вернуть, по свободной — потратить
   c.updatedAt=Date.now();
   openPlayer(id); persistChars();
-}
-function restSlots(id){
-  const c=CHARS.find(x=>x.id===id); if(!c||!canEdit(c)) return;
-  Object.keys(c.slots||{}).forEach(k=>{ c.slots[k].used=0; });
-  c.updatedAt=Date.now();
-  openPlayer(id); persistChars(); toast('Ячейки восстановлены');
 }
 
 /* ====================== Книга заклинаний персонажа ====================== */
@@ -10470,11 +10534,12 @@ const CASTERS={
 /* классы-заклинатели, доступные в текущей игре (ограничения — как у классов) */
 function casterNames(){ return Object.keys(CASTERS).filter(cn=>!(CASTERS[cn].hideIn && CASTERS[cn].hideIn.indexOf(CUR_PROJECT)>=0)); }
 const ABIL_RU={str:'СИЛ',dex:'ЛОВ',con:'ТЕЛ',int:'ИНТ',wis:'МДР',cha:'ХАР'};
+let SP_SOURCE='';
 let SP={cls:[],lvls:{},known:[],prep:[]}, SP_PFX='np', SP_Q='';
 function spInit(p, sc){
-  SP_PFX=p; sc=sc||{}; SP_Q='';
+  SP_PFX=p; sc=sc||{}; SP_Q=''; SP_SOURCE='';
   const strs=a=>Array.isArray(a)?a.filter(x=>typeof x==='string'):[];   // лист из облака/файла: берём только строки
-  SP={cls:strs(sc.cls), lvls:Object.assign({},sc.lvls||{}), known:strs(sc.known), prep:strs(sc.prep)};
+  SP={extra:{...sc.extra},preparedBy:{...sc.preparedBy},grants:strs(sc.grants),source:{...sc.source},cls:strs(sc.cls), lvls:Object.assign({},sc.lvls||{}), known:strs(sc.known), prep:strs(sc.prep)};
 }
 function dndSpellCards(){ return ARCHIVE.filter(c=>c.cat==='spells'); }
 function spellClassesOf(e){
@@ -10485,22 +10550,162 @@ function spellClassesOf(e){
 function spellLvlOf(e){ const n=parseInt(String(e.sub||'lvl0').slice(3),10); return isNaN(n)?0:n; }
 /* заговоры/ячейки, которые персонаж получает от расы и подрасы (по полям формы) */
 function spRaceMagic(){ return raceMagic(pval(SP_PFX+'-origin'), pval(SP_PFX+'-subrace')); }
-function spAvail(){
-  const rc=spRaceMagic().cantrips;
-  if(!SP.cls.length && !rc) return [];
-  return dndSpellCards().filter(e=>{
-    const lvl=spellLvlOf(e);
-    if(lvl===0 && rc) return true;                                  // расовый заговор можно выбрать из любого списка
-    const cl=spellClassesOf(e); return SP.cls.some(c=>cl.indexOf(c)>=0);
-  });
+function spellContext(){
+  return {sc:SP,level:Number(pval(SP_PFX+'-level'))||1,abil:collectAbil(SP_PFX),origin:pval(SP_PFX+'-origin'),subrace:pval(SP_PFX+'-subrace'),classes:formClasses(SP_PFX)};
 }
+function spellContextOf(c){return {sc:c.spellcasting||{},level:Number(c.level)||1,abil:c.abil||{},origin:c.origin,subrace:c.subrace,classes:sheetClassLevels(c)};}
+function spellBase(cn){return cn==='Воин'||cn==='Плут'?'Волшебник':cn;}
+function spellTier(cn,lv){
+  if(cn==='Колдун')return edPactInfo(lv)?.circle||0;
+  if(['Воин','Плут'].includes(cn))return lv<3?0:Math.min(4,Math.ceil(Math.ceil(lv/3)/2));
+  if(['Паладин','Следопыт'].includes(cn)&&lv<2)return 0;
+  return (edClassSlots(cn,lv)?.slots||[]).filter(n=>n>0).length;
+}
+function spellSources(e,ctx){
+  if(!e)return [];
+  const {sc,level,origin,subrace}=ctx, circle=spellLvlOf(e), list=spellClassesOf(e), out=[];
+  ctx.names??=new Map(CORE.map(x=>[x.id,x.title]));
+  const baseTitle=(ctx.names.get(e.id)||e.title).toLowerCase().replace(/ё/g,'е');
+  for(const cn of sc.cls||[]){
+    const lv=Number(sc.lvls?.[cn])||level;ctx.tiers??={};const tier=ctx.tiers[cn]??(ctx.tiers[cn]=spellTier(cn,lv));
+    if((circle?circle<=tier:cantripsKnownFor(cn,lv)>0)&&list.includes(spellBase(cn)))out.push(cn);
+    if(cn==='Бард'&&bardSecrets(ctx)>0&&circle<=tier)out.push('Тайны магии');
+  }
+  if(circle===0 && raceMagic(origin,subrace).cantrips){
+    const choices={'Тифлинг':['чудотворство'],'Аазимар':['свет'],'Гит':['волшебная рука'],'Фея':['искусство друидов'],'Астральный эльф':['свет','священное пламя','пляшущие огоньки'],'Юань-ти чистокровный':['ядовитые брызги'],'Тёмный эльф (дроу)':['пляшущие огоньки'],'Лесной гном':['малая иллюзия'],'Огненный':['сотворение пламени'],'Водный':['формирование воды','формование воды','управление водой']};
+    if(subrace==='Высший эльф'?list.includes('Волшебник'):(choices[subrace]||choices[origin]||[]).includes(baseTitle))out.push('Наследие');
+  }
+  if(origin==='Тифлинг'&&((level>=3&&baseTitle==='адское возмездие')||(level>=5&&baseTitle==='тьма')))out.push('Наследие');
+  for(const [title,source] of grantedNames(ctx))if(title===baseTitle&&!out.includes(source))out.unshift(source);
+  if(SP_SOURCE.startsWith('По описанию: ') && ctx.sc===SP && circle>0){
+    const cn=SP_SOURCE.slice('По описанию: '.length);if((ctx.classes||[]).some(c=>c.cls===cn&&c.sub&&circle<=spellTier(cn,c.lvl)))out.push(SP_SOURCE);
+  }
+  return out;
+}
+function bardSecrets(ctx){const lv=Number(ctx.sc.lvls?.['Бард'])||((ctx.sc.cls||[]).includes('Бард')?ctx.level:0);return 2*(Number(lv>=10)+Number(lv>=14)+Number(lv>=18)+Number(lv>=6&&(ctx.classes||[]).some(c=>c.cls==='Бард'&&/знан/i.test(c.sub))));}
+const domainSpellNames={
+  'Домен Жизни':['благословение|лечение ран','подмога|малое восстановление','маяк надежды|возрождение','защита от смерти|страж веры','множественное лечение ран|оживление'],
+  'Клятва Преданности':['защита от добра и зла|убежище','малое восстановление|область истины','маяк надежды|рассеивание магии','свобода перемещения|страж веры','общение|небесный огонь']
+};
+function grantedNames(ctx){
+  if(ctx.grants)return ctx.grants;
+  const list=[];
+  for(const c of ctx.classes||[]){
+    const gates=c.cls==='Паладин'?[3,5,9,13,17]:[1,3,5,7,9];
+    (domainSpellNames[c.sub]||[]).forEach((row,i)=>{if(c.lvl>=gates[i])for(const name of row.split('|'))list.push([name,'Умение: '+c.cls]);});
+  }
+  if(ctx.origin==='Тифлинг'){
+    list.push(['чудотворство','Наследие']);
+    if(ctx.level>=3)list.push(['адское возмездие','Наследие']);if(ctx.level>=5)list.push(['тьма','Наследие']);
+  }
+  if(ctx.origin==='Генази'&&ctx.subrace==='Воздушный')list.push(['левитация','Наследие']);
+  ctx.grants=list;return list;
+}
+let spellNameIndex=null, spellNameArchive=null;
+function grantedBook(ctx){
+  const sc=ctx.sc, grants=grantedNames(ctx), auto=new Set(sc.grants||[]);
+  if(!grants.length&&!auto.size)return sc;
+  if(spellNameArchive!==ARCHIVE||!spellNameIndex){spellNameArchive=ARCHIVE;spellNameIndex=new Map();
+    const byId=new Map(CORE.map(e=>[e.id,e.title]));for(const e of ARCHIVE)if(e.cat==='spells'){const title=(byId.get(e.id)||e.title).toLowerCase().replace(/ё/g,'е');if(!spellNameIndex.has(title))spellNameIndex.set(title,e.id);}}
+  const known=new Set((sc.known||[]).filter(id=>!auto.has(id))),source={...sc.source}, ids=[];
+  const extra={...sc.extra};
+  for(const id of auto){
+    const others=Array.isArray(extra[id])?extra[id]:[];
+    if(others.length){source[id]=others[0];extra[id]=others.slice(1);known.add(id);}
+    else delete source[id];
+  }
+  for(const [title,origin] of grants){const id=spellNameIndex.get(title);if(id){if(!known.has(id)){ids.push(id);source[id]=origin;}
+      else if(source[id]!==origin){const remaining=[source[id],...(extra[id]||[])].filter(k=>k&&k!==origin);source[id]=origin;extra[id]=[...new Set(remaining)];ids.push(id);}
+      known.add(id);}}
+  return {...sc,known:[...known],source,extra,grants:ids};
+}
+function innatePanel(c){
+  if(!CORE_GAMES.includes(charGame(c)))return '';
+  const ctx=spellContextOf(c), book=grantedBook(ctx);
+  const uses=(book.known||[]).filter(id=>book.source?.[id]==='Наследие'&&spellLvlOf(ARCHIVE.find(e=>e.id===id)||{})>0);
+  if(!uses.length)return '';
+  return '<div class="kv"><div class="k">Врождённая магия · после продолжительного отдыха</div><div class="v">'+uses.map(id=>{
+    const e=ARCHIVE.find(e=>e.id===id);const used=!!c.innateUsed?.[id];return `<button type="button" class="btn ghost sm" ${canEdit(c)?'':'disabled'} data-char="${esc(c.id)}" data-spell="${esc(id)}" onclick="innateTap(this)" aria-pressed="${used}">${esc(e.title)}${c.origin==='Тифлинг'&&e.id==='srd-adskoe-vozmezdie'?' · II круг':''} · ${used?'0/1':'1/1'}</button>`;}).join(' ')+'</div></div>';
+}
+function innateTap(btn){
+  const c=charFind(btn.dataset.char);if(!c||!canEdit(c))return;const id=btn.dataset.spell;
+  c.innateUsed={...c.innateUsed,[id]:!c.innateUsed?.[id]};c.updatedAt=Date.now();persistChars();btn.setAttribute('aria-pressed',String(c.innateUsed[id]));btn.textContent=btn.textContent.replace(/[01]\/1$/,c.innateUsed[id]?'0/1':'1/1');
+}
+function spellOrigin(e,ctx){const k=ctx.sc.source?.[e.id];return typeof k==='string'&&k?k:spellSources(e,ctx)[0]||'';}
+function originsOf(e,ctx){
+  const first=spellOrigin(e,ctx),extra=ctx.sc.extra?.[e.id];
+  const forced=grantedNames(ctx).length?spellSources(e,ctx).filter(k=>k.startsWith('Умение:')||k==='Наследие'&&ctx.sc.grants?.includes(e.id)):[];
+  return [...new Set([first,...(Array.isArray(extra)?extra:[]),...forced].filter(k=>typeof k==='string'&&k))];
+}
+function alwaysFrom(e,k){return spellLvlOf(e)===0||k.startsWith('Умение:')||k.startsWith('По описанию:')||['Наследие','Тайны магии','Воин','Плут'].includes(k)||CASTERS[k]?.type==='known';}
+function spellAlways(e,ctx){return spellLvlOf(e)===0||originsOf(e,ctx).some(k=>alwaysFrom(e,k));}
+function classPrepCap(cn,ctx){return spLimitsFor([cn],ctx.sc.lvls,ctx.level,ctx.abil).prepMax;}
+function preparedSources(e,ctx){
+  const saved=ctx.sc.preparedBy?.[e.id];if(Array.isArray(saved))return saved;
+  return (ctx.sc.prep||[]).includes(e.id)?originsOf(e,ctx).filter(k=>!alwaysFrom(e,k)).slice(0,1):[];
+}
+function canPrepare(id,ctx,source){
+  const card=ARCHIVE.find(e=>e.id===id);if(!card)return false;
+  const cn=source||spellOrigin(card,ctx);if(!originsOf(card,ctx).includes(cn)||alwaysFrom(card,cn))return false;
+  const n=(ctx.sc.prep||[]).map(k=>ARCHIVE.find(e=>e.id===k)).filter(e=>e&&preparedSources(e,ctx).includes(cn)).length;
+  return n<classPrepCap(cn,ctx);
+}
+function setPrepared(e,ctx,cn){
+  if(!e)return false;
+  const sc=ctx.sc,old=preparedSources(e,ctx),source=cn||spellOrigin(e,ctx);
+  if(!old.includes(source)&&!canPrepare(e.id,ctx,source)){toast('Достигнут предел подготовки для класса этого заклинания');return false;}
+  const next=old.includes(source)?old.filter(k=>k!==source):[...old,source];
+  (sc.preparedBy||={})[e.id]=next;sc.prep=(sc.prep||[]).filter(k=>k!==e.id);
+  if(next.length)sc.prep.push(e.id);return true;
+}
+function prepControls(e,ctx,own,charId){
+  const keys=originsOf(e,ctx), prepared=preparedSources(e,ctx);
+  return keys.map(k=>{const title=esc(k+(alwaysFrom(e,k)?' · всегда доступно':' · подготовка'));
+    if(alwaysFrom(e,k)||!own)return `<span class="sp-prep${alwaysFrom(e,k)||prepared.includes(k)?' on':''}" title="${title}">${alwaysFrom(e,k)?'◆':'○'}</span>`;
+    return `<button type="button" class="sp-prep${prepared.includes(k)?' on':''}" title="${title}" aria-label="${title}" data-source="${esc(k)}" data-id="${esc(e.id)}" data-char="${esc(charId||'')}" onclick="event.stopPropagation();if(this.dataset.char)spViewPrep(this.dataset.char,this.dataset.id,this.dataset.source);else spPrepToggle(this.dataset.id,this.dataset.source)"><i></i></button>`;
+  }).join('');
+}
+
+const THIRD_KNOWN=[0,0,3,4,4,4,5,6,6,7,8,8,9,10,10,11,11,11,12,13];
+function thirdSchool(e,cn){
+  const school=(e.dossier||[]).find(r=>r.k==='Школа')?.v||e.kicker||'';
+  return cn==='Воин'?/ограждение|воплощение/i.test(school):/иллюзия|очарование/i.test(school);
+}
+function canLearn(card,source,ctx){
+  if(!source || !spellSources(card,ctx).includes(source))return false;
+  if(source.startsWith('Умение:')||source.startsWith('По описанию:'))return true;
+  const circle=spellLvlOf(card), lv=Number(ctx.sc.lvls?.[source])||ctx.level, old=ctx.selected??(ctx.selected=(ctx.sc.known||[]).map(id=>ARCHIVE.find(e=>e.id===id)).filter(Boolean));
+  const same=old.filter(e=>originsOf(e,ctx).includes(source) && !!spellLvlOf(e)===!!circle).length;
+  if(source==='Наследие')return circle>0||same<raceMagic(ctx.origin,ctx.subrace).cantrips;
+  const secrets=old.filter(e=>spellOrigin(e,ctx)==='Тайны магии').length;
+  if(source==='Тайны магии'){
+    if(secrets>=bardSecrets(ctx))return false;
+    const level=Number(ctx.sc.lvls?.['Бард'])||ctx.level;
+    return secrets+old.filter(e=>spellLvlOf(e)&&spellOrigin(e,ctx)==='Бард').length<CASTERS['Бард'].known[level-1]+(bardSecrets(ctx)-2*(Number(level>=10)+Number(level>=14)+Number(level>=18)));
+  }
+  if(!circle){
+    if(source==='Плут'&&card.id!=='srd-volshebnaya-ruka' && old.filter(e=>!spellLvlOf(e)&&e.id!=='srd-volshebnaya-ruka'&&originsOf(e,ctx).includes(source)).length>=cantripsKnownFor(source,lv)-1)return false;
+    return same<cantripsKnownFor(source,lv);
+  }
+  if(['Воин','Плут'].includes(source)){
+    const unrestricted=1+Number(lv>=8)+Number(lv>=14)+Number(lv>=20);
+    const used=old.filter(e=>spellLvlOf(e)&&originsOf(e,ctx).includes(source)&&!thirdSchool(e,source)).length;
+    return same<(THIRD_KNOWN[lv-1]||0)&&(thirdSchool(card,source)||used<unrestricted);
+  }
+  if(CASTERS[source]?.type!=='known')return true;
+  const normal=CASTERS[source].known[lv-1]||0;
+  return same+(source==='Бард'?Math.max(0,secrets-(bardSecrets(ctx)>2*(Number(lv>=10)+Number(lv>=14)+Number(lv>=18))?2:0)):0)<normal;
+}
+function spAvail(ctx=spellContext()){return dndSpellCards().filter(e=>spellSources(e,ctx).some(k=>!SP_SOURCE||k===SP_SOURCE)); }
 /* лимиты: чистая функция — используется и формой, и просмотром листа */
 function spLimitsFor(cls, lvls, glvl, abil){
   const mods={}; Object.keys(ABIL_RU).forEach(k=>{ const v=parseInt(abil&&abil[k],10); mods[k]=isNaN(v)?0:Math.floor((v-10)/2); });
   let prepMax=0; const lines=[];
   (cls||[]).forEach(cn=>{
-    const ci=CASTERS[cn]; if(!ci) return;
+    const ci=CASTERS[cn];
     const cl=Math.max(1,Math.min(20, parseInt(lvls&&lvls[cn],10)||glvl||1));
+    if(!ci){if(['Воин','Плут'].includes(cn))lines.push(cn+' '+cl+' · известно '+(THIRD_KNOWN[cl-1]||0)+' заклинаний');return;}
+    if(['Паладин','Следопыт'].includes(cn)&&cl<2){lines.push(cn+' 1: классовое заклинательство со 2 уровня');return;}
     if(ci.type==='known'){
       lines.push(cn+' '+cl+': знает '+ci.known[cl-1]+' закл. по таблице класса — они всегда готовы');
     } else if(ci.type==='book'){
@@ -10521,15 +10726,18 @@ function spFormLimits(){
 /* число заговоров, доступных классу на его уровне (растёт на 4-м и 10-м) */
 function cantripsKnownFor(cn, cl){
   const base={'Бард':2,'Волшебник':3,'Жрец':3,'Друид':2,'Колдун':2,'Чародей':4,'Изобретатель':2};
+  if(['Воин','Плут'].includes(cn))return cl<3?0:(cl>=10?3:2)+(cn==='Плут'?1:0);
   if(!(cn in base)) return 0;
+  if(cn==='Изобретатель')return 2+Number(cl>=10)+Number(cl>=14);
   let n=base[cn]; if(cl>=10) n+=2; else if(cl>=4) n+=1; return n;
 }
 /* предел заклинаний (не заговоров), которыми класс может владеть на уровне */
 function knownSpellsMaxFor(cn, cl, mods){
+  if(['Воин','Плут'].includes(cn))return THIRD_KNOWN[cl-1]||0;
   const ci=CASTERS[cn]; if(!ci) return 0;
   if(ci.type==='known') return ci.known[Math.min(19,Math.max(0,cl-1))]||0;
-  if(ci.type==='book') return 6+2*(cl-1);                          // книга Волшебника растёт на 2/уровень
-  const base=ci.half?Math.floor(cl/2):cl; return Math.max(1, base + (mods[ci.ab]||0));  // подготавливающие: уровень/½ + мод
+  if(ci.type==='book') return Infinity;                          // книга Волшебника растёт на 2/уровень
+  const base=ci.half?Math.floor(cl/2):cl; return cn==='Паладин'&&cl<2?0:Infinity;  // подготавливающие: уровень/½ + мод
 }
 /* суммарные лимиты формы: заговоры, заклинания, подготовленные */
 function spSpellLimits(){
@@ -10553,6 +10761,7 @@ function sheetSpellBlock(p){
   return `<div class="field"><label>Книга заклинаний</label><div id="${p}-spellui"></div></div>`;
 }
 function renderSpellUI(){
+  SP=grantedBook(spellContext());
   const w=document.getElementById(SP_PFX+'-spellui'); if(!w) return;
   const chips=casterNames().map(cn=>`<button type="button" class="sp-cls${SP.cls.indexOf(cn)>=0?' on':''}" onclick="spClsToggle('${cn}')">${cn}</button>`).join('');
   // SP.cls приходит из листа (импорт, облако) — в разметке экранируем, а в обработчик отдаём номер, не строку
@@ -10562,6 +10771,7 @@ function renderSpellUI(){
   w.innerHTML=`
     <div class="sp-clsrow">${chips}</div>
     ${lvlIn}
+    <label>Источник заклинаний<select onchange="SP_SOURCE=this.value;renderSpPickList()"><option value="">Все источники</option>${[...new Set([...SP.cls,...(spRaceMagic().cantrips?['Наследие']:[]),...(SP.cls.includes('Бард')?['Тайны магии']:[]),...formClasses(SP_PFX).filter(c=>c.sub&&['Жрец','Друид','Изобретатель','Паладин'].includes(c.cls)).flatMap(c=>domainSpellNames[c.sub]?['Умение: '+c.cls]:['По описанию: '+c.cls])])].map(k=>`<option ${SP_SOURCE===k?'selected':''}>${esc(k)}</option>`).join('')}</select></label>
     <div id="${SP_PFX}-sp-lim" class="sp-lim"></div>
     ${(SP.cls.length||spRaceMagic().cantrips)?`
     <details class="sp-pick" id="${SP_PFX}-sp-pick">
@@ -10576,7 +10786,7 @@ function updateSpLimits(){
   const el=document.getElementById(SP_PFX+'-sp-lim'); if(!el) return;
   if(!SP.cls.length && !spRaceMagic().cantrips){ el.innerHTML=''; return; }
   const lim=spFormLimits(); const sl=spSpellLimits(), cur=spCurCounts();
-  const badge=(cnt,max)=>max?`<b class="${cnt>=max?'lim-full':''}">${cnt}</b> / ${max}`:`${cnt}`;
+  const badge=(cnt,max)=>!Number.isFinite(max)?String(cnt):max?`<b class="${cnt>=max?'lim-full':''}">${cnt}</b> / ${max}`:`${cnt}`;
   el.innerHTML = lim.lines.map(l=>`<div class="sp-lim-line">· ${esc(l)}</div>`).join('')
     + `<div class="sp-lim-line total">Заговоры: ${badge(cur.cantrips,sl.cantripMax)} · Заклинания: ${badge(cur.leveled,sl.knownMax)}${lim.prepMax?` · Подготовлено: <span id="${SP_PFX}-sp-prepcnt">${badge(SP.prep.length,lim.prepMax)}</span>`:''}</div>`;
 }
@@ -10586,22 +10796,20 @@ function spClsToggle(cn){
   else SP.cls.push(cn);
   renderSpellUI();
 }
-function spLvlSet(i,v){ const cn=SP.cls[i]; if(cn==null) return; SP.lvls[cn]=v.trim(); updateSpLimits(); }
+function spLvlSet(i,v){ const cn=SP.cls[i]; if(cn==null) return; SP.lvls[cn]=v.trim(); updateSpLimits(); renderSpPickList(); }
 function spSearch(v){ SP_Q=(v||'').trim().toLowerCase(); renderSpPickList(); }
 function renderSpPickList(){
   const el=document.getElementById(SP_PFX+'-sp-picklist'); if(!el) return;
-  let list=spAvail();
+  const context=spellContext();let list=spAvail(context);
   if(SP_Q) list=list.filter(e=>e.title.toLowerCase().includes(SP_Q));
   if(!list.length){ el.innerHTML='<div class="opt" style="padding:8px">Ничего не найдено.</div>'; return; }
   const by={}; list.forEach(e=>{ (by[spellLvlOf(e)]=by[spellLvlOf(e)]||[]).push(e); });
   // при достижении лимита невыбранные заговоры/заклинания гаснут и не добавляются
-  const lim=spSpellLimits(), cur=spCurCounts();
-  const cFull=lim.cantripMax && cur.cantrips>=lim.cantripMax, sFull=lim.knownMax && cur.leveled>=lim.knownMax;
   el.innerHTML=Object.keys(by).sort((a,b)=>a-b).map(l=>`
     <div class="sp-lh">${l==0?'Заговоры':l+' круг'}</div>
     ${by[l].sort((a,b)=>a.title.localeCompare(b.title,'ru')).map(e=>{
-      const on=SP.known.indexOf(e.id)>=0;
-      const dim=!on && ((l==0)?cFull:sFull);
+      const on=SP.known.includes(e.id)&&(!SP_SOURCE||originsOf(e,context).includes(SP_SOURCE));
+      const dim=!on&&!spellSources(e,context).some(k=>(!SP_SOURCE||SP_SOURCE===k)&&canLearn(e,k,context));
       return `
       <button type="button" id="${SP_PFX}-pk-${e.id}" class="sp-item${on?' on':''}${dim?' dim':''}" onclick="spPickToggle('${e.id}')">
         <span class="sp-t">${esc(e.title)}</span><span class="sp-meta">${esc(spellClassesOf(e).join(', '))}</span>
@@ -10609,36 +10817,37 @@ function renderSpPickList(){
       </button>`;}).join('')}`).join('');
 }
 function spPickToggle(id){
-  const i=SP.known.indexOf(id);
-  if(i>=0){ SP.known.splice(i,1); const j=SP.prep.indexOf(id); if(j>=0) SP.prep.splice(j,1); }
-  else {
-    // лимиты: нельзя набрать больше заговоров/заклинаний, чем доступно классу на его уровне
-    const e=(ARCHIVE||[]).find(x=>x.id===id)||(CORE||[]).find(x=>x.id===id);
-    const isC=e&&spellLvlOf(e)===0;
-    const lim=spSpellLimits(), cur=spCurCounts();
-    if(isC && lim.cantripMax && cur.cantrips>=lim.cantripMax){ toast('⚠ Заговоров — максимум '+lim.cantripMax); return; }
-    if(!isC && lim.knownMax && cur.leveled>=lim.knownMax){ toast('⚠ Заклинаний — максимум '+lim.knownMax); return; }
-    SP.known.push(id);
+  const e=ARCHIVE.find(x=>x.id===id);if(!e)return;
+  const ctx=spellContext(), known=SP.known.includes(id), keys=known?originsOf(e,ctx):[];
+  if(known&&(!SP_SOURCE||keys.includes(SP_SOURCE))){
+    if(!SP_SOURCE&&keys.length>1){toast('Выбери источник над списком');return;}
+    const source=SP_SOURCE||keys[0];
+    if((SP.grants||[]).includes(id)&&source===spellOrigin(e,ctx)||source?.startsWith('Умение:')){toast('Заклинание даёт наследие или подкласс');return;}
+    const remain=keys.filter(k=>k!==source),prep=preparedSources(e,ctx).filter(k=>k!==source);
+    (SP.preparedBy||={})[id]=prep;if(!prep.length)SP.prep=SP.prep.filter(k=>k!==id);
+    if(remain.length){(SP.source||={})[id]=remain[0];(SP.extra||={})[id]=remain.slice(1);}
+    else{SP.known=SP.known.filter(k=>k!==id);delete (SP.source||={})[id];delete (SP.extra||={})[id];}
+  }else{
+    const options=spellSources(e,ctx).filter(k=>(!SP_SOURCE||SP_SOURCE===k)&&canLearn(e,k,ctx));
+    if(!options.length){toast('Достигнут предел источника или недоступен круг');return;}
+    if(options.length>1&&!SP_SOURCE){toast('Выбери источник заклинания над списком');return;}
+    if(known)(SP.extra||={})[id]=[...new Set([...(SP.extra?.[id]||[]),options[0]])];
+    else{(SP.source||={})[id]=options[0];SP.known.push(id);}
   }
-  renderSpPickList(); renderSpKnown(); updateSpLimits();   // перерисуем список — недоступные погаснут
+  renderSpPickList();renderSpKnown();updateSpLimits();
 }
 function spDropKnown(id){
-  SP.known=SP.known.filter(x=>x!==id); SP.prep=SP.prep.filter(x=>x!==id);
-  const b=document.getElementById(SP_PFX+'-pk-'+id); if(b) b.classList.remove('on');
-  renderSpKnown(); updateSpLimits();
+  const card=ARCHIVE.find(e=>e.id===id);if(!card||!SP.known.includes(id))return;
+  const keys=originsOf(card,spellContext());
+  if(!SP_SOURCE&&keys.length>1){toast('Выбери источник над списком');return;}
+  if(SP_SOURCE&&!keys.includes(SP_SOURCE)){toast('Выбери источник изученного заклинания');return;}
+  spPickToggle(id);
 }
-function spPrepToggle(id){
-  const i=SP.prep.indexOf(id);
-  if(i>=0) SP.prep.splice(i,1);
-  else {
-    const lim=spFormLimits();
-    if(lim.prepMax && SP.prep.length>=lim.prepMax){ toast('⚠ Подготовлено — максимум '+lim.prepMax); return; }  // жёсткий лимит
-    SP.prep.push(id);
-  }
-  renderSpKnown(); updateSpLimits();
+function spPrepToggle(id,source){
+  const ctx=spellContext();if(setPrepared(ARCHIVE.find(e=>e.id===id),ctx,source)){renderSpKnown();updateSpLimits();}
 }
 function renderSpKnown(){
-  const el=document.getElementById(SP_PFX+'-sp-known'); if(!el) return;
+  const ctx=spellContext();const el=document.getElementById(SP_PFX+'-sp-known'); if(!el) return;
   if(!SP.known.length){ el.innerHTML = SP.cls.length?'<div class="opt" style="margin-top:8px">Книга пуста — отметь заклинания в списке выше.</div>':''; return; }
   const by={};
   SP.known.forEach(id=>{ const e=ARCHIVE.find(x=>x.id===id); if(e)(by[spellLvlOf(e)]=by[spellLvlOf(e)]||[]).push(e); });
@@ -10646,18 +10855,20 @@ function renderSpKnown(){
     <div class="sp-lgrp"><div class="sp-lh">${l==0?'Заговоры':l+' круг'}</div>
     ${by[l].sort((a,b)=>a.title.localeCompare(b.title,'ru')).map(e=>`
       <div class="sp-known">
-        ${l==0?'<span class="sp-prep on" title="Заговоры всегда готовы">◆</span>':`<button type="button" class="sp-prep${SP.prep.indexOf(e.id)>=0?' on':''}" onclick="spPrepToggle('${e.id}')" title="Подготовлено"><i></i></button>`}
+        ${prepControls(e,ctx,true,'')}
         <span class="sp-t sp-t-link" role="button" tabindex="0" title="Открыть карточку заклинания" onclick="openModal('${e.id}',true)">${esc(e.title)}</span>
         <button type="button" class="ce-x" onclick="spDropKnown('${e.id}')" aria-label="Убрать">✕</button>
       </div>`).join('')}</div>`).join('');
 }
 function collectSpellcasting(){
+  SP=grantedBook(spellContext());
   if(!SP.cls.length && !SP.known.length) return null;
-  return {cls:SP.cls.slice(), lvls:Object.assign({},SP.lvls), known:SP.known.slice(), prep:SP.prep.slice()};
+  return {extra:{...SP.extra},preparedBy:{...SP.preparedBy},grants:[...(SP.grants||[])],source:Object.fromEntries(SP.known.filter(id=>SP.source?.[id]).map(id=>[id,SP.source[id]])),cls:SP.cls.slice(), lvls:Object.assign({},SP.lvls), known:SP.known.slice(), prep:SP.prep.slice()};
 }
 /* книга заклинаний в просмотре листа: владелец готовит заклинания после отдыха прямо здесь */
 function spellbookViewHtml(c, game){
-  const sc=c.spellcasting; if(!sc || !(sc.known||[]).length) return '';
+  const ctx=spellContextOf(c);
+  const sc=grantedBook(ctx);ctx.sc=sc; if(!sc || !(sc.known||[]).length) return '';
   const own=canEdit(c);
   const lim=spLimitsFor(sc.cls, sc.lvls, parseInt(c.level,10)||1, c.abil||{});
   const find=id=> ARCHIVE.find(x=>x.id===id) || CORE.find(x=>x.id===id) || ((ARCHIVE_ALL[game||CUR_PROJECT]||[]).find(x=>x.id===id));
@@ -10668,9 +10879,7 @@ function spellbookViewHtml(c, game){
     <div class="clf-cards">${by[l].sort((a,b)=>a.title.localeCompare(b.title,'ru')).map(e=>{
       const prep=(sc.prep||[]).indexOf(e.id)>=0;
       const desc=featShort(e.body||((e.sections||[])[0]||{}).t||'');
-      const star = l==0 ? '<span class="sp-prep on" title="Заговор">◆</span>'
-        : (own?`<button type="button" class="sp-prep${prep?' on':''}" onclick="event.stopPropagation();spViewPrep('${c.id}','${e.id}')" title="Подготовлено"><i></i></button>`
-              :`<span class="sp-prep${prep?' on':''}" title="Подготовлено"><i></i></span>`);
+      const star=prepControls(e,ctx,own,c.id);
       // карточка div (не button) — чтобы кнопка-звезда «подготовлено» могла вкладываться без вложенных button
       return `<div class="clf-card sp-card" role="button" tabindex="0" onclick="openModal('${e.id}',true)" title="Открыть карточку заклинания"><span class="clf-card-h">${star}<span class="clf-card-nm">${esc(e.title)}</span></span>${desc?`<span class="clf-card-d">${esc(desc)}</span>`:''}</div>`;
     }).join('')}</div></div>`).join('');
@@ -10678,18 +10887,11 @@ function spellbookViewHtml(c, game){
     ${lim.prepMax?`<div class="sp-lim-line total">Подготовлено: <b>${(sc.prep||[]).length}</b> / ${lim.prepMax}${own?' · отмечай ● после отдыха':''}</div>`:''}
     ${groups}</div></div>`;
 }
-function spViewPrep(charId, spellId){
-  const c=CHARS.find(x=>x.id===charId); if(!c||!canEdit(c)||!c.spellcasting) return;
-  const p=c.spellcasting.prep=c.spellcasting.prep||[];
-  const i=p.indexOf(spellId);
-  if(i>=0) p.splice(i,1);
-  else {
-    const lim=spLimitsFor(c.spellcasting.cls, c.spellcasting.lvls, parseInt(c.level,10)||1, c.abil||{});
-    if(lim.prepMax && p.length>=lim.prepMax){ toast('⚠ Подготовлено — максимум '+lim.prepMax); return; }
-    p.push(spellId);
-  }
-  c.updatedAt=Date.now();
-  openPlayer(charId); persistChars();
+function spViewPrep(charId,spellId,source){
+  const c=CHARS.find(x=>x.id===charId);if(!c||!canEdit(c)||!c.spellcasting)return;
+  const ctx=spellContextOf(c);ctx.sc=grantedBook(ctx);
+  if(!setPrepared(ARCHIVE.find(e=>e.id===spellId),ctx,source))return;
+  c.spellcasting=ctx.sc;c.updatedAt=Date.now();openPlayer(charId);persistChars();
 }
 
 /* ====================== Калькулятор характеристик (как на ttg) ====================== */
@@ -10728,7 +10930,7 @@ const SUBRACES={
     {name:'Скальный гном', asi:{con:1}, desc:'Познания в устройствах; умеет мастерить крошечные механические приспособления.'}
   ],
   'Генази':[
-    {name:'Воздушный', asi:{dex:1}, desc:'Может неограниченно задерживать дыхание; с 5 уровня раз в день накладывает «Левитацию».'},
+    {name:'Воздушный', asi:{dex:1}, desc:'Может неограниченно задерживать дыхание; с 1 уровня накладывает «Левитацию» один раз за продолжительный отдых.'},
     {name:'Земной', asi:{str:1}, desc:'Проходит по труднопроходимой земле и камню без штрафа; знает «Хождение по камню».'},
     {name:'Огненный', asi:{int:1}, desc:'Сопротивление огню и тёмное зрение; знает заговор управления пламенем.'},
     {name:'Водный', asi:{wis:1}, desc:'Сопротивление кислоте, дыхание под водой и скорость плавания; знает заговор формирования воды.'}
@@ -10765,7 +10967,7 @@ function subracesFor(raceTitle){ return SUBRACES[raceTitle]||null; }
 function pbAsiEff(card, subraceName){
   const a=Object.assign({fixed:{},all:0,choose2:0,choose1:0}, card?pbAsi(card):{});
   const sr=card?subraceInfo(card.title, subraceName):null;
-  return (sr && sr.asiMod) ? Object.assign({}, a, sr.asiMod) : a;
+  return sr?.asiMod ? {...a,...sr.asiMod} : sr && ['Генази','Аазимар','Гит'].includes(card.title) ? {...a,choose1:0,choose2:0} : a;
 }
 function subraceInfo(raceTitle, name){ const l=SUBRACES[raceTitle]; if(!l||!name) return null; return l.find(s=>s.name===name)||null; }
 /* скорость по расе с поправкой подрасы (лесной эльф — 35 футов вместо 30 у базовой карточки) */
@@ -10776,11 +10978,12 @@ function edRaceSpeed(p){
   const sr=subraceInfo(race, pval(p+'-subrace'));
   return (sr && sr.speed) || (m ? +m[1] : null);
 }
-function edApplyRaceSpeed(p){ const spd=edRaceSpeed(p); if(spd){ const s=pf(p+'-speed'); if(s) s.value=spd+' фт.'; } }
+function edApplyRaceSpeed(p){edSpeedAuto(p);}
 /* Магия от расы/подрасы (D&D): врождённые заговоры и — если раса их даёт — ячейки заклинаний.
    cantrips — сколько заговоров даёт раса; slots — {круг:кол-во} врождённых ячеек (обычно нет).
    Ключ базовой расы — её название; ключ подрасы — «Раса|Подраса». */
 const RACE_MAGIC={
+  'Тифлинг':{cantrips:1},
   'Аазимар':{cantrips:1},                 // «Свет»
   'Гит':{cantrips:1},                     // «Волшебная рука»
   'Фея':{cantrips:1},                     // «Фокусы друида»
@@ -11075,19 +11278,11 @@ function randLevel(){
   return 13+RND(8);              // 13–20 (5%)
 }
 // один набор из шести значений — случайно выбранным методом (для разнообразия статов)
-function rollStatSet(){
-  const m=RND(3);
-  const one=()=>{
-    if(m===0) return roll4d6();                                   // 4d6 без младшей
-    if(m===1){ const d=[0,0,0,0].map(()=>{let x=1+RND(6); if(x===1) x=1+RND(6); return x;}).sort((a,b)=>b-a); return d[0]+d[1]+d[2]; } // геройский: перебрасываем единицы
-    return 6+(1+RND(6))+(1+RND(6));                               // 2d6+6 (ровнее, повыше)
-  };
-  return [0,0,0,0,0,0].map(one).sort((a,b)=>b-a);
-}
+function rollStatSet(){ return Array.from({length:6},roll4d6).sort((a,b)=>b-a); }
 // хиты по правилам: 1-й уровень — максимум кости, дальше среднее (округл. вверх) + мод.ТЕЛ за уровень
 function hpForLevel(hd, conM, level){
   let hp=hd+conM; const avg=Math.floor(hd/2)+1;
-  for(let i=2;i<=level;i++) hp+=avg+conM;
+  for(let i=2;i<=level;i++) hp+=Math.max(1,avg+conM);
   return Math.max(1,hp);
 }
 /* навыки и спасброски случайного персонажа — строго по правилам класса (+ фон) */
@@ -11167,12 +11362,12 @@ function randomizeNewChar(){
     set('np-level', String(level));
     set('np-prof', '+'+pb);
     set('np-xp', String(XP_BY_LEVEL[Math.min(level,20)-1]||0));
-    set('np-hp', String(hpForLevel(hd, conM, level)));
+    set('np-hp',String(hpForLevel(hd,conM,level)+level*((Number(SR.hpLvl)||0)+(cls.title==='Чародей'&&/дракон/i.test(chosenSubcls)?1:0))));
     set('np-ac', String(10+dexM));
     const spd=(((race.dossier||[]).find(r=>r.k==='Размер и скорость')||{}).v.match(/(\d+)\s*фут/)||[])[1];
     const srSpd=(subraceInfo(race.title, chosenSub)||{}).speed;   // подраса может менять скорость (лесной эльф)
     set('np-speed',(srSpd||spd||'30')+' фт.');
-    set('np-init',(dexM>=0?'+':'')+dexM);
+    set('np-init',fmtBonus(dexM+skillMastery(0,pb,[{cls:cls.title,lvl:level}])));
     set('np-cfeats','Умения класса «'+cls.title+'»'+(chosenSubcls?' ('+chosenSubcls+')':'')+' до '+level+'-го уровня — см. карточку класса в архиве');
     set('np-rfeats','Черты расы «'+race.title+'»'+(chosenSub?' ('+chosenSub+')':'')+' — см. карточку расы в архиве');
     // проставляем подрасу и подкласс в направляемые поля, затем синхронизируем магию по правилам
@@ -11341,8 +11536,8 @@ function sheetStatsBlock(p, c){
   return `<div class="sheet-stats">
     ${hpStat}
     <div class="stat"><label>${L.ac}</label><input id="${p}-ac" maxlength="5" data-manual="${c.acManual?'1':''}" oninput="edAcManual('${p}',this)" value="${esc(c.ac||'')}"></div>
-    <div class="stat"><label>${L.speed}</label><input id="${p}-speed" maxlength="8" value="${esc(c.speed||'')}"></div>
-    <div class="stat"><label>${L.init}</label><input id="${p}-init" maxlength="6" oninput="edInitManual('${p}',this)" value="${esc(c.init||'')}"></div>
+    <div class="stat"><label>${L.speed}</label><input id="${p}-speed" data-manual="${c.speedManual===1?1:0}" data-auto="${c.speedManual===0?1:''}" oninput="this.dataset.auto=0;this.dataset.manual=this.value?1:0" maxlength="8" value="${esc(c.speed||'')}"></div>
+    <div class="stat"><label>${L.init}</label><input id="${p}-init" data-manual="${c.initManual?1:0}" data-auto="${c.initManual===0?1:0}" maxlength="6" oninput="edInitManual('${p}',this)" value="${esc(c.init||'')}"></div>
     ${sheetHasWill()?`<div class="stat will"><label>${L.will}</label><input id="${p}-will" maxlength="9" inputmode="numeric" placeholder="0" value="${esc(c.will||'')}"></div>`:''}
     ${sheetHasHum()?`<div class="stat will"><label>${L.hum}</label><input id="${p}-hum" maxlength="9" inputmode="numeric" placeholder="10 + мод ВОСП" value="${esc(c.hum||'')}"></div>`:''}
   </div>
@@ -11360,7 +11555,12 @@ function charCoins(c, game){
   const cur=moneyCurr(game), o={};
   cur.forEach(([k])=>{ o[k]=(c.coins&&c.coins[k]!=null)?String(c.coins[k]):''; });
   // миграция старого одиночного поля money → в основную валюту сеттинга
-  if((!c.coins||!Object.keys(c.coins).length) && c.money){ o[cur[0][0]]=String(c.money).replace(/[^\d]/g,''); }
+  if((!c.coins||!Object.keys(c.coins).length) && c.money){ const raw=String(c.money).trim();
+    if(/^\d+$/.test(raw)) o[cur[0][0]]=raw;
+    else for(const [k,label] of cur){
+      const unit=label.split(' ').pop(), rx=new RegExp('(\\d+)\\s*'+unit+'(?![а-яa-z])','gi');
+      const matches=[...raw.matchAll(rx)]; if(matches.length)o[k]=String(matches.reduce((n,m)=>n+Number(m[1]),0));
+    } }
   return o;
 }
 function sheetMoneyBlock(p, c, game){
@@ -11449,6 +11649,7 @@ function charMoneyUndo(id, e, clbl){
   const c=charFind(id); if(!c||!canEdit(c)) return;
   const L=c.ledger||[], i=L.findIndex(x=>x && x.at===e.at && x.cur===e.cur && x.amt===e.amt && x.sign===e.sign);
   if(i<0){ toast('Операцию уже изменили'); return; }
+  if(e.sign>0 && (Number(c.coins?.[e.cur])||0)<e.amt){ toast('Часть прихода уже потрачена'); return; }
   L.splice(i,1); c.coins=c.coins||{};
   const bal=parseInt(c.coins[e.cur],10)||0; c.coins[e.cur]=String(Math.max(0, e.sign<0?bal+e.amt:bal-e.amt));
   trkLog('money',(c.name||'Игрок')+' отменяет: '+(e.sign<0?'−':'+')+e.amt+' '+(clbl||''));
@@ -11552,8 +11753,8 @@ function sheetAbilBlock(p, ab){
 }
 function bindAbilMods(p){
   abilList().forEach(([k])=>{ const inp=pf(p+'-ab-'+k), out=document.getElementById(p+'-mod-'+k);
-    if(inp&&out){ inp.addEventListener('input',()=>{ out.textContent=inp.value.trim()?mod(inp.value):'—'; edRecalcProf(p); if(k==='dex'){ edCalcAC(p); edAutoInit(p); }
-      if(k==='con') edHpCalcRefresh(p);   // авто-хиты идут за ТЕЛ так же, как за уровнем и расой (ручные — не трогаются)
+    if(inp&&out){ inp.addEventListener('input',()=>{ out.textContent=inp.value.trim()?mod(inp.value):'—'; edRecalcProf(p); if(['dex','con','wis'].includes(k)) edCalcAC(p); if(k==='dex') edAutoInit(p);
+      if(k==='str')edSpeedAuto(p);if(k==='con') edHpCalcRefresh(p);   // авто-хиты идут за ТЕЛ так же, как за уровнем и расой (ручные — не трогаются)
       // лимиты магии считаются от ключевой характеристики класса — строка лимитов и затемнение списка обновляются сразу
       if((k==='int'||k==='wis'||k==='cha') && SP_PFX===p && document.getElementById(p+'-sp-lim')){ updateSpLimits(); renderSpPickList(); } }); }
   });
@@ -11578,25 +11779,25 @@ function sheetSavesBlock(p, c){
 const PASSIVE_SKILLS=[['Внимательность','wis'],['Проницательность','wis'],['Анализ','int']];
 function passiveHtml(vals){   // vals: [{v, on, id?}] по порядку PASSIVE_SKILLS
   return `<div class="pass-grid">${PASSIVE_SKILLS.map(([name],j)=>{ const x=vals[j];
-    return `<div class="pass-cell${x.on?' on':''}"${x.id?` id="${x.id}-cell"`:''}><span class="pass-v"${x.id?` id="${x.id}"`:''}>${x.v}</span><span class="pass-l">${name}</span></div>`; }).join('')}</div>`;
+    return `<div class="pass-cell${x.on?' on':''}"${x.id?` id="${x.id}-cell"`:''}><span class="pass-v"${x.id?` id="${x.id}"`:''}>${x.v}</span><span class="pass-l">${name}</span><small class="pass-range" title="С помехой / с преимуществом">${x.v-5} / ${x.v+5}</small></div>`; }).join('')}</div>`;
 }
 function edPassRecalc(p){
   const pb=profOf(p);
   PASSIVE_SKILLS.forEach(([name,abk],j)=>{
     const row=document.getElementById(p+'-skrow-'+PSH_SKILLS.findIndex(x=>x[0]===name));
     const lvl=row?parseInt(row.dataset.lvl,10)||0:0;
-    const v=document.getElementById(p+'-pass-'+j); if(v) v.textContent=10+abilModNum(pval(p+'-ab-'+abk))+lvl*pb;
-    const cell=document.getElementById(p+'-pass-'+j+'-cell'); if(cell) cell.classList.toggle('on', lvl>0);
+    const v=document.getElementById(p+'-pass-'+j); if(v) v.textContent=10+abilModNum(pval(p+'-ab-'+abk))+skillMastery(lvl,pb,formClasses(p));
+    const cell=document.getElementById(p+'-pass-'+j+'-cell'); if(cell){cell.classList.toggle('on',lvl>0);const range=cell.querySelector('.pass-range');if(range&&v)range.textContent=(Number(v.textContent)-5)+' / '+(Number(v.textContent)+5);}
   });
 }
 function sheetSkillsBlock(p, c){
   const sk=(c&&c.skills)||{}, pb=parseInt((c&&c.prof),10)||0, ab=(c&&c.abil)||{};
-  const pass=PASSIVE_SKILLS.map(([name,abk],j)=>{ const lvl=parseInt(sk[name],10)||0; return {v:10+abilModNum(ab[abk])+lvl*pb, on:lvl>0, id:p+'-pass-'+j}; });
-  return `<div class="ed-sub">Пассивные чувства</div>${passiveHtml(pass)}
+  const pass=PASSIVE_SKILLS.map(([name,abk],j)=>{ const lvl=parseInt(sk[name],10)||0; return {v:10+abilModNum(ab[abk])+skillMastery(lvl,pb,sheetClassLevels(c||{})), on:lvl>0, id:p+'-pass-'+j}; });
+  return `<div class="ed-sub">Пассивные чувства · помеха / преимущество</div>${passiveHtml(pass)}
     <div class="ed-sub">Навыки</div>
     <div class="prof-grid skills">${PSH_SKILLS.map(([name,abk],i)=>{ const lvl=parseInt(sk[name],10)||0; return `<div class="prof-cell sk${lvl?' on':''}" id="${p}-skrow-${i}" data-lvl="${lvl}" data-ab="${abk}">
       <span class="prof-dots"><button type="button" class="pdot${lvl>=1?' on':''}" onclick="edSkillDot('${p}',${i},1)" aria-label="Владение"></button><button type="button" class="pdot${lvl>=2?' on':''}" onclick="edSkillDot('${p}',${i},2)" aria-label="Компетентность"></button></span>
-      <span class="prof-l">${name} <i>${abk.toUpperCase()}</i></span><span class="prof-v" id="${p}-skillval-${i}">${fmtBonus(abilModNum(ab[abk])+lvl*pb)}</span></div>`; }).join('')}</div>`;
+      <span class="prof-l">${name} <i>${abk.toUpperCase()}</i></span><span class="prof-v" id="${p}-skillval-${i}">${fmtBonus(abilModNum(ab[abk])+skillMastery(lvl,pb,sheetClassLevels(c||{})))}</span></div>`; }).join('')}</div>`;
 }
 function edSaveDot(p, k){
   const row=document.getElementById(p+'-svrow-'+k); if(!row) return;
@@ -11612,14 +11813,15 @@ function edSkillDot(p, i, idx){
   row.dataset.lvl=lvl;
   row.classList.toggle('on', lvl>0);
   row.querySelectorAll('.pdot').forEach((d,n)=>d.classList.toggle('on', lvl>=n+1));
-  const v=document.getElementById(p+'-skillval-'+i); if(v) v.textContent=fmtBonus(abilModNum(pval(p+'-ab-'+(row.dataset.ab||'')))+lvl*profOf(p));
+  const v=document.getElementById(p+'-skillval-'+i); if(v) v.textContent=fmtBonus(abilModNum(pval(p+'-ab-'+(row.dataset.ab||'')))+skillMastery(lvl,profOf(p),formClasses(p)));
   edPassRecalc(p);
 }
 /* динамический пересчёт: модификатор характеристики + бонус от кружков (при смене характеристик/уровня/бонуса) */
 function edRecalcProf(p){
+  refreshWpns(p);edAutoInit(p);
   const pb=profOf(p);
   abilList().forEach(([k])=>{ const row=document.getElementById(p+'-svrow-'+k), v=document.getElementById(p+'-saveval-'+k); if(row&&v) v.textContent=fmtBonus(abilModNum(pval(p+'-ab-'+k))+(row.dataset.on==='1'?pb:0)); });
-  PSH_SKILLS.forEach(([name,abk],i)=>{ const row=document.getElementById(p+'-skrow-'+i), v=document.getElementById(p+'-skillval-'+i); if(row&&v){ const lvl=parseInt(row.dataset.lvl,10)||0; v.textContent=fmtBonus(abilModNum(pval(p+'-ab-'+abk))+lvl*pb); } });
+  PSH_SKILLS.forEach(([name,abk],i)=>{ const row=document.getElementById(p+'-skrow-'+i), v=document.getElementById(p+'-skillval-'+i); if(row&&v){ const lvl=parseInt(row.dataset.lvl,10)||0; v.textContent=fmtBonus(abilModNum(pval(p+'-ab-'+abk))+skillMastery(lvl,pb,formClasses(p))); } });
   edPassRecalc(p);
 }
 function collectSaves(p){ const o={}; abilList().forEach(([k])=>{ const row=document.getElementById(p+'-svrow-'+k); if(row&&row.dataset.on==='1') o[k]=1; }); return o; }
@@ -11672,6 +11874,45 @@ function edPactInfo(level){
   const count=parseInt(row[t.cols.length-2],10)||0, circle=parseInt(row[t.cols.length-1],10)||0;
   return (count&&circle)?{count,circle}:null;
 }
+function sheetClassLevels(c){
+  const total=Math.max(1,Math.min(20,parseInt(c.level,10)||1));
+  const second=c.mc?.cls && c.mc.cls!==c.role ? Math.max(0,Math.min(total-1,Number(c.mc.lvl)||1)):0;
+  return [{cls:c.role,lvl:total-second,sub:c.subcls||''},...(second?[{cls:c.mc.cls,lvl:second,sub:c.mc.subcls||''}]:[])];
+}
+function thirds(c){return c.lvl>=3&&((c.cls==='Воин'&&/мистич.*рыцар/i.test(c.sub))||(c.cls==='Плут'&&/мисти|мистич.*ловкач/i.test(c.sub)));}
+function magicPools(classes){
+  const normal=classes.filter(c=>c.cls!=='Колдун'&&(thirds(c)||CASTERS[c.cls]&&(!['Паладин','Следопыт'].includes(c.cls)||c.lvl>=2)));
+  let slots=[];
+  if(normal.length===1){const c=normal[0];
+    slots=thirds(c)?MC_SLOTS[Math.ceil(c.lvl/3)-1]:(edClassSlots(c.cls,c.lvl)?.slots||[]);
+  }else if(normal.length){
+    const value=normal.reduce((sum,c)=>sum+(thirds(c)?Math.floor(c.lvl/3):CASTERS[c.cls].half?(CASTERS[c.cls].ceil?Math.ceil(c.lvl/2):Math.floor(c.lvl/2)):c.lvl),0);
+    slots=MC_SLOTS[Math.min(20,value)-1]||[];
+  }
+  const warlock=classes.find(c=>c.cls==='Колдун');
+  return {slots,pact:warlock?edPactInfo(warlock.lvl):null};
+}
+function pactFor(c){
+  const level=c.spellcasting?.lvls?.['Колдун']||sheetClassLevels(c).find(x=>x.cls==='Колдун')?.lvl;
+  return level?edPactInfo(Number(level)):null;
+}
+function slotPool(s,lvl,pact){
+  const count=pact?.circle===Number(lvl)?Math.min(s.max,pact.count):0, regular=s.max-count;
+  const used=Math.min(s.max,Math.max(0,Number(s.used)||0));
+  const pactUsed=Math.min(count,used,Math.max(used-regular,Number(s.pactUsed)||0));
+  return {count,regular,used:used-pactUsed,pactUsed};
+}
+function slotButton(c,lvl,idx){
+  const p=slotPool(c.slots[lvl],lvl,pactFor(c)), pact=idx>=p.regular;
+  return {used:pact?idx-p.regular<p.pactUsed:idx<p.used,label:pact?'Ячейка договора':'Обычная ячейка',pact};
+}
+function toggleSlot(c,lvl,idx){
+  const s=c.slots[lvl], p=slotPool(s,lvl,pactFor(c));
+  if(idx<0||idx>=s.max)return;
+  if(idx<p.regular)p.used=idx<p.used?idx:idx+1;
+  else{const i=idx-p.regular;p.pactUsed=i<p.pactUsed?i:i+1;}
+  s.used=p.used+p.pactUsed;if(p.count)s.pactUsed=p.pactUsed;
+}
 function edRenderMulticlass(p){
   const wrap=document.getElementById(p+'-mcwrap'); if(!wrap) return;
   const primary=pval(p+'-role');
@@ -11681,7 +11922,7 @@ function edRenderMulticlass(p){
   const opts=['<option value="">— без мультикласса —</option>']
     .concat(names.filter(n=>n!==primary).map(n=>`<option value="${esc(n)}"${cur===n?' selected':''}>${esc(n)}</option>`));
   wrap.innerHTML=`<div class="row">
-    <div class="field"><label>Мультикласс (второй класс)</label><select id="${p}-mc-cls" onchange="edMcChanged('${p}')">${opts.join('')}</select></div>
+    <div class="field"><label>Мультикласс (второй класс)</label><select id="${p}-mc-cls" ${Number(pval(p+'-level')||1)<2?'disabled title="Доступно со второго уровня"':''} onchange="edMcChanged('${p}')">${opts.join('')}</select></div>
     <div class="field"><label>Уровень второго класса</label><input id="${p}-mc-lvl" maxlength="2" inputmode="numeric" placeholder="1" value="${esc(String(cur?(curLvl||1):''))}" oninput="edMcChanged('${p}')"></div>
   </div>
   <div id="${p}-mc-subwrap"></div>`;
@@ -11691,17 +11932,17 @@ function edRenderMulticlass(p){
 function edMcSubRefresh(p){
   const box=document.getElementById(p+'-mc-subwrap'); if(!box) return;
   const wrap=document.getElementById(p+'-mcwrap');
-  const cls=pval(p+'-mc-cls'), lvl=Math.max(1,parseInt(pval(p+'-mc-lvl'),10)||1);
+  const cls=pval(p+'-mc-cls'), lvl=edMc(p)?.lvl||0;
   const cur=pval(p+'-mc-sub')||(wrap&&wrap.dataset.sub)||'';
   const card=cls?edClassCard(cls):null;
   const archs=card?(card.archs||[]).filter(a=>card.srcOk || !srcBlocked(CUR_PROJECT,'classes',a.src)):[];
   const need=SUBCLS_LVL[cls]||3;
-  if(!card||!archs.length||lvl<need){ box.innerHTML=`<input type="hidden" id="${p}-mc-sub" value="${esc(cur)}">`; return; }
+  if(!card||!archs.length||lvl<need){ box.innerHTML=`<input type="hidden" id="${p}-mc-sub" value="${lvl<need?'':esc(cur)}">`; return; }
   const opts=['<option value="">Базовый</option>']
     .concat(archs.map(a=>`<option value="${esc(a.name)}"${cur===a.name?' selected':''}>${esc(a.name)}</option>`));
   if(cur && !archs.some(a=>a.name===cur)) opts.push(`<option value="${esc(cur)}" selected>${esc(cur)} (своё)</option>`);
   box.innerHTML=`<div class="field"><label>Подкласс второго класса</label>
-    <select id="${p}-mc-sub" onchange="const w=document.getElementById('${p}-mcwrap'); if(w) w.dataset.sub=this.value;">${opts.join('')}</select></div>`;
+    <select id="${p}-mc-sub" onchange="const w=document.getElementById('${p}-mcwrap'); if(w) w.dataset.sub=this.value;edAutoFill('${p}');edCalcAC('${p}');">${opts.join('')}</select></div>`;
 }
 function edMcChanged(p){
   const wrap=document.getElementById(p+'-mcwrap');
@@ -11711,20 +11952,22 @@ function edMcChanged(p){
     if(wrap.dataset.cls!==undefined && wrap.dataset.cls!==ncls){ wrap.dataset.sub=''; const s=pf(p+'-mc-sub'); if(s) s.value=''; }
     wrap.dataset.cls=ncls; wrap.dataset.lvl=pval(p+'-mc-lvl');
   }
-  edMcSubRefresh(p);
-  edAutoFill(p);
+  edMcSubRefresh(p); edRenderSubclass(p);
+  edAutoFill(p);edCalcAC(p);edRecalcProf(p);
 }
 function edMc(p){
   const el=pf(p+'-mc-cls'); if(!el) return null;
   const cls=el.value; if(!cls) return null;
-  const out={cls, lvl:Math.max(1,parseInt(pval(p+'-mc-lvl'),10)||1)};
+  const total=Math.max(1,parseInt(pval(p+'-level'),10)||1);
+  if(total<2||cls===pval(p+'-role')) return null;
+  const out={cls,lvl:Math.min(total-1,Math.max(1,parseInt(pval(p+'-mc-lvl'),10)||1))};
   const sub=pval(p+'-mc-sub'); if(sub) out.subcls=sub;
   return out;
 }
 /* подпись класса с учётом мультикласса: «Колдун 3 / Чародей 2» */
 function roleLabel(c){
   if(!c) return '';
-  if(c.mc && c.mc.cls){
+  if(c.mc && c.mc.cls && Number(c.level)>1){
     const t=parseInt(c.level,10)||1, l2=Math.min(parseInt(c.mc.lvl,10)||1, Math.max(1,t-1)), l1=Math.max(1,t-l2);
     return (c.role||'?')+' '+l1+' / '+c.mc.cls+' '+l2+(c.mc.subcls?' ('+c.mc.subcls+')':'');
   }
@@ -11748,7 +11991,7 @@ function edPathChanged(p){
 function edRenderSubclass(p){
   const wrap=document.getElementById(p+'-subwrap'); if(!wrap) return;
   const game=CUR_PROJECT, L=sheetL(game);
-  const name=pval(p+'-role'), level=parseInt(pval(p+'-level'),10)||1;
+  const name=pval(p+'-role'), level=(parseInt(pval(p+'-level'),10)||1)-(edMc(p)?.lvl||0);
   let cur=wrap.dataset.val||'';
   // помним, к какому классу относится значение: сменили класс — подкласс сбрасываем на «Базовый»
   // (смена уровня и первичная отрисовка сохранённого, в т.ч. «(своё)», значение не трогают)
@@ -11759,14 +12002,14 @@ function edRenderSubclass(p){
   const need=SUBCLS_LVL[name]||3;
   if(!card || !archs.length || level<need){
     // подкласс недоступен — панели нет; текущее значение прячем в скрытое поле, чтобы не потерять
-    wrap.innerHTML=`<input type="hidden" id="${p}-subcls" value="${esc(cur)}">`;
+    wrap.innerHTML=`<input type="hidden" id="${p}-subcls" value="${level<need?'':esc(cur)}">`;
     return;
   }
   const opts=[`<option value="">Базовый</option>`]
     .concat(archs.map(a=>`<option value="${esc(a.name)}"${cur===a.name?' selected':''}>${esc(a.name)}</option>`));
   if(cur && !archs.some(a=>a.name===cur)) opts.push(`<option value="${esc(cur)}" selected>${esc(cur)} (своё)</option>`);
   wrap.innerHTML=`<div class="field"><label>${L.subcls}</label>
-    <select id="${p}-subcls" onchange="document.getElementById('${p}-subwrap').dataset.val=this.value">${opts.join('')}</select></div>`;
+    <select id="${p}-subcls" onchange="document.getElementById('${p}-subwrap').dataset.val=this.value;edAutoFill('${p}');edCalcAC('${p}')">${opts.join('')}</select></div>`;
 }
 function edRefreshSlots(p){
   for(let i=1;i<=9;i++){
@@ -11783,30 +12026,17 @@ function edAutoFill(p, lvlOnly){
   const lvl1=Math.max(1, total-lvl2);
   // Сменился только уровень, а таблицы ячеек у класса нет (Мистический рыцарь, Плут-мистификатор):
   // ячейки и классы книги человек выставил сам — не обнуляем их, как раньше на каждый ввод в поле уровня
-  const keep=lvlOnly && !CASTERS[name] && !(mc && CASTERS[mc.cls]);
+  const keep=lvlOnly && !formClasses(p).some(c=>CASTERS[c.cls]||thirds(c));
   const slotsWas=keep?Object.assign({},SLOTS_TMP):null, spWas=keep?{cls:SP.cls.slice(), lvls:Object.assign({},SP.lvls)}:null;
   // классы-заклинатели и их уровни (уровень первого = общий − второй)
   SP.cls=[]; SP.lvls={};
-  if(CASTERS[name]){ SP.cls.push(name); SP.lvls[name]=lvl1; }
-  if(mc && mc.cls!==name && CASTERS[mc.cls]){ SP.cls.push(mc.cls); SP.lvls[mc.cls]=lvl2; }
+  if(CASTERS[name]||thirds(formClasses(p)[0])){ SP.cls.push(name); SP.lvls[name]=lvl1; }
+  if(mc && mc.cls!==name && (CASTERS[mc.cls]||thirds(formClasses(p)[1]))){ SP.cls.push(mc.cls); SP.lvls[mc.cls]=lvl2; }
   // ── ячейки ──
   for(let i=1;i<=9;i++) SLOTS_TMP[i]=0;
-  const nonPact=SP.cls.filter(n=>n!=='Колдун');
-  if(nonPact.length===1 && SP.cls.length===1){
-    // одиночный заклинатель — по таблице его класса
-    const info=edClassSlots(nonPact[0], SP.lvls[nonPact[0]]);
-    if(info) info.slots.forEach((v,i)=>{ SLOTS_TMP[i+1]=v||0; });
-  } else if(nonPact.length){
-    // мультикласс: совокупный уровень (полные — весь, Паладин/Следопыт — половина вниз, Изобретатель — половина вверх)
-    let cl=0; nonPact.forEach(n=>{ const c=CASTERS[n], L=SP.lvls[n]||0; cl += c.half?(c.ceil?Math.ceil(L/2):Math.floor(L/2)):L; });
-    cl=Math.max(0,Math.min(20,cl));
-    if(cl>0) MC_SLOTS[cl-1].forEach((v,i)=>{ SLOTS_TMP[i+1]=v||0; });
-  }
-  // магия договора Колдуна — отдельно, поверх (его ячейки в свой круг)
-  if(SP.cls.indexOf('Колдун')>=0){
-    const pact=edPactInfo(SP.lvls['Колдун']);
-    if(pact) SLOTS_TMP[pact.circle]=(SLOTS_TMP[pact.circle]||0)+pact.count;
-  }
+  const pools=magicPools(formClasses(p));
+  pools.slots.forEach((v,i)=>{SLOTS_TMP[i+1]=v;});
+  if(pools.pact)SLOTS_TMP[pools.pact.circle]=(SLOTS_TMP[pools.pact.circle]||0)+pools.pact.count;
   // ячейки от расы/подрасы (если раса их даёт) — поверх классовых
   const rmag=raceMagic(pval(p+'-origin'), pval(p+'-subrace'));
   for(const k in rmag.slots){ const ci=parseInt(k,10); if(ci>=1&&ci<=9) SLOTS_TMP[ci]=(SLOTS_TMP[ci]||0)+rmag.slots[k]; }
@@ -11841,7 +12071,7 @@ function edAutoFill(p, lvlOnly){
    «Алмазная душа» Монаха, Плут 15+) снимались на каждом вводе в поле уровня. Их задаёт смена класса */
 function edGuidedSync(p, lvlOnly){
   if(CORE_GAMES.indexOf(CUR_PROJECT)<0) return;
-  edRenderSubclass(p); edRenderMulticlass(p); edAutoFill(p, lvlOnly); if(!lvlOnly) edAutoSaves(p);
+  edRenderMulticlass(p); edRenderSubclass(p); edAutoFill(p, lvlOnly); edCalcAC(p);edRecalcProf(p); if(!lvlOnly) edAutoSaves(p);
 }
 /* спасброски по классу: при выборе класса владения проставляются из строки «Спасброски»
    карточки класса (напр. «Сила, Телосложение») — вручную потом можно поменять */
@@ -11881,7 +12111,7 @@ function edRenderSubrace(p){
     ${sr?`<div class="opt" style="margin-top:6px">${esc(sr.desc)}</div>`:''}</div>`;
 }
 // первичная отрисовка направляемых полей при открытии редактора (без авто-перезаписи слотов/заклинаний)
-function edInitGuided(p){ if(CORE_GAMES.indexOf(CUR_PROJECT)>=0){ edRenderSubclass(p); edRenderSubrace(p); edRenderMulticlass(p); renderFeatChips(p); } if(pf(p+'-path')) edPathChanged(p); }
+function edInitGuided(p){ if(CORE_GAMES.indexOf(CUR_PROJECT)>=0){ edRenderMulticlass(p); edRenderSubclass(p); edRenderSubrace(p); renderFeatChips(p); } if(pf(p+'-path')) edPathChanged(p); }
 /* умения класса по уровням: собираем из таблицы карточки класса (колонка «Умения») и
    добавок подкласса (archs[].add) — те же данные, что и в мастере повышения уровня */
 function classFeaturesByLevel(className, subcls, maxLevel){
@@ -11984,14 +12214,23 @@ function collectFeats(){ return FEATS_TMP.map(f=>({n:f.n, lvl:f.lvl})); }
 function featHpBonus(list, charLevel){
   const lv=Math.max(1,parseInt(charLevel,10)||1); let bonus=0;
   (list||[]).forEach(f0=>{ const f=featNorm(f0);
-    if(/крепк|крепыш|tough/i.test(f.n) && lv>=f.lvl) bonus += 2*lv;
+    if(/^(?:крепк[иі]й|крепыш|tough)$/i.test(f.n.trim()) && lv>=f.lvl) bonus += 2*lv;
   });
   return bonus;
 }
 
 /* ====== расчёт хитов: раскрывающаяся панель под полем ХП ====== */
-let HP_ROLLS={};
-function hpRollsInit(c){ HP_ROLLS=Object.assign({}, (c&&c.hpRolls)||{}); }
+let HP_ROLLS={}, HP_CLASSES=[];
+function classHistory(c){
+  const classes=sheetClassLevels(c), left=new Map(classes.map(x=>[x.cls,x.lvl])), list=[];
+  for(const name of (Array.isArray(c.levelClasses)?c.levelClasses:[])){
+    if(left.get(name)>0 && (list.length||name===c.role)){list.push(name);left.set(name,left.get(name)-1);}
+  }
+  for(const [name,count] of left)for(let i=0;i<count;i++)list.push(name);
+  return list;
+}
+function formHistory(p){return classHistory({role:pval(p+'-role'),level:pval(p+'-level'),mc:edMc(p),levelClasses:HP_CLASSES});}
+function hpRollsInit(c){ HP_CLASSES=c?classHistory(c):[]; HP_ROLLS=Object.assign({}, (c&&c.hpRolls)||{}); }
 function hpCalcAvailable(){ return CORE_GAMES.indexOf(CUR_PROJECT)>=0; }
 function edHpTotal(p){
   const die1=edClassDie(pval(p+'-role')); const level=Math.max(1,parseInt(pval(p+'-level'),10)||1);
@@ -11999,13 +12238,21 @@ function edHpTotal(p){
   if(!die1) return parseInt(pval(p+'-hp'),10)||0;
   const _mc=edMc(p); const die2=_mc?edClassDie(_mc.cls):0;      // мультикласс: кость хитов второго класса
   const mcLv=(_mc&&die2)?Math.min(level-1,Math.max(0,parseInt(_mc.lvl,10)||0)):0;
-  const dieAt=L=>(L>level-mcLv)?die2:die1;              // последние mcLv уровней считаем по кости второго класса
+  const history=formHistory(p), dieAt=L=>edClassDie(history[L-1])||die1;              // последние mcLv уровней считаем по кости второго класса
   let hp=die1+conMod;                                  // 1-й уровень — максимум кости основного класса
-  for(let L=2; L<=level; L++){ const d=dieAt(L); const avg=Math.floor(d/2)+1; const r=HP_ROLLS[L]!=null?HP_ROLLS[L]:avg; hp+=r+conMod; }
+  for(let L=2; L<=level; L++){ const d=dieAt(L); const avg=Math.floor(d/2)+1; const r=HP_ROLLS[L]!=null?HP_ROLLS[L]:avg; hp+=Math.max(1,Math.min(d,Math.max(1,Number(r)||avg))+conMod); }
+  hp += formClasses(p).reduce((sum,c)=>sum+(c.cls==='Чародей'&&/дракон/i.test(c.sub)?c.lvl:0),0);
   hp += featHpBonus(FEATS_TMP, level);                 // Крепыш и аналоги — с уровня получения
   const sr=subraceInfo(pval(p+'-origin'), pval(p+'-subrace'));
   if(sr && sr.hpLvl) hp += sr.hpLvl*level;             // дварфийская стойкость холмового дварфа: +1 за каждый уровень
   return Math.max(1,hp);
+}
+function changeLevelClass(p,L,name){
+  const list=formHistory(p),from=L-1;
+  if(from<1||from>=list.length||list[from]===name)return;
+  const other=list.findIndex((k,i)=>i>0&&i!==from&&k===name);
+  if(other<1)return;
+  [list[from],list[other]]=[list[other],list[from]];HP_CLASSES=list;edRenderHpCalc(p);
 }
 function edRenderHpCalc(p){
   const el=document.getElementById(p+'-hpcalc'); if(!el) return;
@@ -12014,12 +12261,12 @@ function edRenderHpCalc(p){
   if(!die1){ el.innerHTML='<div class="opt" style="padding:10px">Выбери класс — кость хитов определится сама, и появится расчёт.</div>'; return; }
   const _mc=edMc(p); const die2=_mc?edClassDie(_mc.cls):0;
   const mcLv=(_mc&&die2)?Math.min(level-1,Math.max(0,parseInt(_mc.lvl,10)||0)):0;
-  const dieAt=L=>(L>level-mcLv)?die2:die1;
+  const history=formHistory(p), dieAt=L=>edClassDie(history[L-1])||die1;
   const rows=[`<div class="hpc-row"><span class="hpc-lv">Ур. 1</span><span class="hpc-fix">${die1} · макс. к${die1}</span><span class="hpc-con">${fmtBonus(conMod)} ТЕЛ</span></div>`];
   for(let L=2; L<=level; L++){
     const d=dieAt(L); const avg=Math.floor(d/2)+1;
     const v=HP_ROLLS[L]!=null?HP_ROLLS[L]:'';
-    rows.push(`<div class="hpc-row"><span class="hpc-lv">Ур. ${L}</span><input class="hpc-in" inputmode="numeric" maxlength="2" placeholder="ср. ${avg} · к${d}" value="${esc(String(v))}" oninput="edHpRollSet('${p}',${L},this.value)"><span class="hpc-con">${fmtBonus(conMod)} ТЕЛ</span></div>`);
+    rows.push(`<div class="hpc-row"><span class="hpc-lv">Ур. ${L}${mcLv?`<select aria-label="Класс на уровне ${L}" onchange="changeLevelClass('${p}',${L},this.value)">${formClasses(p).filter(c=>c.cls!==history[0]||c.lvl>1).map(c=>`<option ${c.cls===history[L-1]?'selected':''}>${esc(c.cls)}</option>`).join('')}</select>`:''}</span><input class="hpc-in" inputmode="numeric" maxlength="2" placeholder="ср. ${avg} · к${d}" value="${esc(String(v))}" oninput="edHpRollSet('${p}',${L},this.value)"><span class="hpc-con">${fmtBonus(conMod)} ТЕЛ</span></div>`);
   }
   const tough=featHpBonus(FEATS_TMP, level);
   const srHp=((subraceInfo(pval(p+'-origin'), pval(p+'-subrace'))||{}).hpLvl||0)*level;
@@ -12028,8 +12275,9 @@ function edRenderHpCalc(p){
     <div class="hpc-foot"><span>Итого: <b class="hpc-total">${edHpTotal(p)}</b> ХП</span><button type="button" class="btn primary sm" onclick="edHpApply('${p}')">Применить</button></div>`;
 }
 function edHpRollSet(p,L,v){
-  const n=parseInt(v,10);
-  if(isNaN(n)) delete HP_ROLLS[L]; else HP_ROLLS[L]=Math.max(1,Math.min(20,n));
+  const n=parseInt(v,10), classes=formClasses(p), die=edClassDie(formHistory(p)[L-1])||20;
+  if(isNaN(n)) delete HP_ROLLS[L]; else HP_ROLLS[L]=Math.max(1,Math.min(die,n));
+  const input=pf(p+'-hpcalc')?.querySelectorAll('.hpc-in')[L-2]; if(input&&Number.isFinite(n)) input.value=HP_ROLLS[L];
   const el=document.getElementById(p+'-hpcalc'); const b=el&&el.querySelector('.hpc-total'); if(b) b.textContent=edHpTotal(p);
   const hpEl=pf(p+'-hp'); if(hpEl){ hpEl.dataset.manual=''; hpEl.value=edHpTotal(p); }   // авто-применение по мере ввода; расчёт снимает «ручной» флаг
 }
@@ -12115,7 +12363,7 @@ function sheetEditorBody(p, c, game){
   ];
   if(magicHtml) tabs.push({k:'magic', t:'Магия', html:magicHtml});
   tabs.push({k:'gear', t:'Владения', html:`
-      <div class="field"><label>${L.profs}</label><textarea id="${p}-profs" maxlength="1000">${esc(c.profs||'')}</textarea></div>
+      <div class="field"><label>${L.profs}</label><textarea id="${p}-profs" oninput="refreshWpns('${p}')" maxlength="1000">${esc(c.profs||'')}</textarea></div>
       ${sheetMoneyBlock(p, c, game)}
       ${sheetInvBlock(p, c.inv)}
       <div class="field"><label>${L.gear}</label><textarea id="${p}-gear" maxlength="2000">${esc(c.gear||'')}</textarea></div>`});
@@ -12151,7 +12399,7 @@ async function createPlayer(){
   const ch={ id:uid(), name, player, owner:SESSION,
     role:pval('np-role'), subcls:pval('np-subcls'), mc:edMc('np'), origin:pval('np-origin'), subrace:pval('np-subrace'), bg:pval('np-bg'), align:pval('np-align'),
     level:pval('np-level'), prof:pval('np-prof'), xp:pval('np-xp'),
-    hp:pval('np-hp'), hpManual:(pf('np-hp')&&pf('np-hp').dataset.manual==='1')?1:0, ac:pval('np-ac'), acManual:(pf('np-ac')&&pf('np-ac').dataset.manual==='1')?1:0, speed:pval('np-speed'), init:pval('np-init'), hd:pval('np-hd'),
+    hp:pval('np-hp'), hpManual:(pf('np-hp')&&pf('np-hp').dataset.manual==='1')?1:0, ac:pval('np-ac'), acManual:(pf('np-ac')&&pf('np-ac').dataset.manual==='1')?1:0, speed:pval('np-speed'), speedManual:pf('np-speed')?.dataset.auto==='1'?0:1, init:pval('np-init'), initManual:pf('np-init')?.dataset.manual==='1'?1:0, hd:pval('np-hd'),
     armor:pval('np-armor'), shield:(document.getElementById('np-shield')&&document.getElementById('np-shield').checked)?1:0,
     will:sheetHasWill()?pval('np-will'):'',
     hum:sheetHasHum()?(pval('np-hum')||humDefault(collectAbil('np'))):'',
@@ -12159,7 +12407,7 @@ async function createPlayer(){
     abil:collectAbil('np'), saves:collectSaves('np'), skills:collectSkills('np'),
     profs:pval('np-profs'), weapons:collectWpns('np'),
     cfeats:pval('np-cfeats'), rfeats:pval('np-rfeats'), tfeats:pval('np-tfeats'), feats:'',
-    featsList:collectFeats(), hpRolls:Object.assign({},HP_ROLLS),
+    featsList:collectFeats(), hpRolls:{...HP_ROLLS}, levelClasses:formHistory('np'),
     path:pf('np-path')?pval('np-path'):'', traits:pval('np-traits'), ideals:pval('np-ideals'), bonds:pval('np-bonds'), flaws:pval('np-flaws'),
     spells:pval('np-spells'),
     spellcasting:sheetHasMagic()?collectSpellcasting():null,
@@ -12171,7 +12419,7 @@ async function createPlayer(){
     NEW_TO_BOARD=false;
     // NPC сразу на боевую доску: карточка с фото и статами, помечена pin (партийная синхронизация её не тронет)
     trkLoad();
-    TRK.list.push({ name:ch.name, init:parseInt(ch.init,10)||0,
+    TRK.list.push({ name:ch.name, init:null,
       hp:parseInt(String(ch.hp||'').match(/\d+/)||'0',10),
       ac:(String(ch.ac||'').match(/\d+/)||[''])[0], ava:ch.ava||'', charId:ch.id, pin:true, foe:true });
     trkSave();
@@ -12355,10 +12603,10 @@ function openPlayer(id){
   }).join('')}</div></div>`:'';
   const skillsHtml=isDnd?`<div class="kv"><div class="k">Навыки</div><div class="prof-grid ro">${(typeof PSH_SKILLS!=='undefined'?PSH_SKILLS:[]).map(([name,abk])=>{
     const lv=parseInt(c.skills&&c.skills[name],10)||0;
-    return roCell(esc(name)+(lv>=2?' <span class="opt">★</span>':''), fmtBonus(abilModNum(abV[abk])+lv*pbNum), lv>0);
+    return roCell(esc(name)+(lv>=2?' <span class="opt">★</span>':''), fmtBonus(abilModNum(abV[abk])+skillMastery(lv,pbNum,sheetClassLevels(c))), lv>0);
   }).join('')}</div></div>`:'';
   const passHtml=isDnd?`<div class="kv"><div class="k">Пассивные чувства</div>${passiveHtml(PASSIVE_SKILLS.map(([name,abk])=>{
-    const lv=parseInt(c.skills&&c.skills[name],10)||0; return {v:10+abilModNum(abV[abk])+lv*pbNum, on:lv>0}; }))}</div>`:'';
+    const lv=parseInt(c.skills&&c.skills[name],10)||0; return {v:10+abilModNum(abV[abk])+skillMastery(lv,pbNum,sheetClassLevels(c)), on:lv>0}; }))}</div>`:'';
   const featsHtml=featsCards(c);
   const pathCard=c.path?ARCHIVE.find(x=>x && x.cat==='paths' && x.title===c.path):null;
   const pathS0=pathCard&&(pathCard.sections||[])[0];
@@ -12419,7 +12667,8 @@ function openPlayer(id){
     ${kv(L.rfeats, c.rfeats)}
     ${kv(L.tfeats, c.tfeats)}
     ${persHtml}
-    ${spellbookViewHtml(c, G)}
+    ${isDnd&&ownW?`<div class="pacts"><button class="btn ghost sm" onclick="restPanel('${c.id}','short')">Короткий отдых</button><button class="btn ghost sm" onclick="restPanel('${c.id}','long')">Продолжительный отдых</button></div>`:''}
+    ${spellbookViewHtml(c, G)}${innatePanel(c)}
     ${slotsViewHtml(c)}
     ${kv(L.spells, c.spells)}
     ${coinsView(c,G)!=='—'?`<div class="kv"><div class="k">Деньги</div><div class="v">${coinsView(c,G)}</div></div>`:''}
@@ -12480,14 +12729,14 @@ function printSheet(id){
     </div>`).join('');
   // спасброски и навыки: закрашенный кружок = владение, значение с учётом бонуса мастерства
   const saves=names.map(([k,short])=>{ const prof=!!(c.saves&&c.saves[k]); const m=modN(k); return `<div class="psh-skill"><span class="dot${prof?' on':''}"></span><span class="sm">${m==null?'':fmt(m+(prof?pb:0))}</span> ${short}</div>`; }).join('');
-  const skills=dnd?PSH_SKILLS.map(([n,k])=>{ const lvl=(c.skills&&c.skills[n])||0; const m=modN(k); return `<div class="psh-skill"><span class="dot${lvl>0?' on':''}"></span><span class="sm">${m==null?'':fmt(m+lvl*pb)}</span> ${esc(n)} <span class="sa">(${(names.find(x=>x[0]===k)||['',''])[1]})</span>${lvl>1?' <span class="sa">эксп.</span>':''}</div>`; }).join(''):'';
+  const skills=dnd?PSH_SKILLS.map(([n,k])=>{ const lvl=(c.skills&&c.skills[n])||0; const m=modN(k); return `<div class="psh-skill"><span class="dot${lvl>0?' on':''}"></span><span class="sm">${m==null?'':fmt(m+skillMastery(lvl,pb,sheetClassLevels(c)))}</span> ${esc(n)} <span class="sa">(${(names.find(x=>x[0]===k)||['',''])[1]})</span>${lvl>1?' <span class="sa">эксп.</span>':''}</div>`; }).join(''):'';
   const wpns=(c.weapons||[]).filter(w=>w.n||w.d||w.b);
   const atkRows=wpns.map(w=>`<tr><td>${esc(w.n||'')}</td><td>${esc(w.b||'')}</td><td>${esc(w.d||'')}${w.x?' · '+esc(w.x):''}</td></tr>`).join('')
     + '<tr><td>&nbsp;</td><td></td><td></td></tr><tr><td>&nbsp;</td><td></td><td></td></tr>';
   const d=c.death||{s:0,f:0};
   const dpips=t=>[1,2,3].map(i=>`<span class="dot${(d[t]||0)>=i?' on':''}"></span>`).join('');
   const passRows=PASSIVE_SKILLS.map(([n,k])=>{ const m=modN(k), lv=(c.skills&&c.skills[n])||0;
-    return `<div class="psh-skill"><span class="sm">${m==null?'':10+m+lv*pb}</span> ${esc(n)}</div>`; }).join('');
+    return `<div class="psh-skill"><span class="sm">${m==null?'':10+m+skillMastery(lv,pb,sheetClassLevels(c))}</span> ${esc(n)}</div>`; }).join('');
   const invList=(c.inv||[]).filter(it=>it&&it.n);
   const invText=invList.map(it=>`• ${esc(it.n)}${it.q&&it.q>1?' ×'+it.q:''}`).join('\n');
 
@@ -12578,7 +12827,7 @@ function printSheet(id){
 
   // ─────────── СТРАНИЦА 3 · Заклинания ───────────
   const spellById=idv=>ARCHIVE.find(x=>x.id===idv)||(typeof CORE!=='undefined'?CORE.find(x=>x.id===idv):null);
-  const sc=c.spellcasting||{}; const slots=c.slots||{};
+  const sc=grantedBook(spellContextOf(c)); const slots=c.slots||{};
   const known=(sc.known||[]).map(spellById).filter(Boolean);
   // ячейки в листе — {max,used} (parseInt объекта давал NaN, и ячейки не печатались никогда); голое число — старый вид
   const slotMax=v=>parseInt(v&&typeof v==='object'?v.max:v,10)||0;
@@ -12588,10 +12837,10 @@ function printSheet(id){
     const slotBoxes=[];
     for(let i=1;i<=9;i++){ const n=slotMax(slots[i]); if(n>0) slotBoxes.push(`<div class="psh-slot"><div class="n">${n}</div><div class="l">${i}-й круг</div></div>`); }
     const byLvl={}; known.forEach(e=>{ const lv=spellLvlOf(e); (byLvl[lv]=byLvl[lv]||[]).push(e); });
-    const prep=new Set(sc.prep||[]);
+    const prep=new Set(sc.prep||[]);const spellCtx=spellContextOf(c);
     const lvlGroups=Object.keys(byLvl).map(Number).sort((a,b)=>a-b).map(lv=>{
       const rows=byLvl[lv].slice().sort((a,b)=>a.title.localeCompare(b.title,'ru'))
-        .map(e=>`<div class="row"><span class="pp">${lv===0?'◆':(prep.has(e.id)?'●':'○')}</span>${esc(e.title)}</div>`).join('');
+        .map(e=>`<div class="row"><span class="pp">${lv===0?'◆':((prep.has(e.id)||spellAlways(e,spellCtx))?'●':'○')}</span>${esc(e.title)}</div>`).join('');
       return `<div class="psh-splvl"><h4>${lv===0?'Заговоры':lv+'-й круг'}</h4>${rows}</div>`;
     }).join('');
     const clsLine=(sc.cls||[]).map(cn=>cn+(sc.lvls&&sc.lvls[cn]?' '+sc.lvls[cn]:'')).join(' · ');
@@ -12660,7 +12909,7 @@ function collectPlayerEdits(src, name){
   return { name:name||src.name, player:pval('ep-player'), role:pval('ep-role'), subcls:pval('ep-subcls'), mc:(pf('ep-mc-cls')?edMc('ep'):(src.mc||null)),
     origin:pval('ep-origin'), subrace:(pf('ep-subrace')?pval('ep-subrace'):(src.subrace||'')), bg:pval('ep-bg'), align:pval('ep-align'),
     level:pval('ep-level'), prof:pval('ep-prof'), xp:pval('ep-xp'),
-    hp:pval('ep-hp'), hpManual:(pf('ep-hp')&&pf('ep-hp').dataset.manual==='1')?1:0, ac:pval('ep-ac'), acManual:(pf('ep-ac')&&pf('ep-ac').dataset.manual==='1')?1:0, speed:pval('ep-speed'), init:pval('ep-init'), hd:pval('ep-hd'),
+    hp:pval('ep-hp'), hpManual:(pf('ep-hp')&&pf('ep-hp').dataset.manual==='1')?1:0, ac:pval('ep-ac'), acManual:(pf('ep-ac')&&pf('ep-ac').dataset.manual==='1')?1:0, speed:pval('ep-speed'), speedManual:pf('ep-speed')?.dataset.auto==='1'?0:1, init:pval('ep-init'), initManual:pf('ep-init')?.dataset.manual==='1'?1:0, hd:pval('ep-hd'),
     armor:pval('ep-armor'), shield:(document.getElementById('ep-shield')&&document.getElementById('ep-shield').checked)?1:0,
     will:sheetHasWill()?pval('ep-will'):(src.will||''),
     hum:sheetHasHum()?(pval('ep-hum')||humDefault(collectAbil('ep'))):(src.hum||''),
@@ -12668,7 +12917,7 @@ function collectPlayerEdits(src, name){
     abil:collectAbil('ep'), saves:collectSaves('ep'), skills:collectSkills('ep'),
     profs:pval('ep-profs'), weapons:collectWpns('ep'),
     cfeats:pval('ep-cfeats'), rfeats:pval('ep-rfeats'), tfeats:pval('ep-tfeats'), feats:'',
-    featsList:collectFeats(), hpRolls:Object.assign({},HP_ROLLS),
+    featsList:collectFeats(), hpRolls:{...HP_ROLLS}, levelClasses:formHistory('ep'),
     path:pf('ep-path')?pval('ep-path'):(src.path||''), traits:pval('ep-traits'), ideals:pval('ep-ideals'), bonds:pval('ep-bonds'), flaws:pval('ep-flaws'),
     spells:sheetHasFreeSpells()?pval('ep-spells'):(src.spells||''),
     spellcasting:sheetHasMagic()?collectSpellcasting():(src.spellcasting||null),
@@ -13560,11 +13809,11 @@ const FX_DATA=[
   ['Бой',[
     ['Инициатива','к20 + мод. Ловкости','Ничья: ГМ решает за монстров, игроки — между собой','initiative порядок ходов'],
     ['Атака рукопашным оружием','к20 + мод. Силы + БМ (при владении)','Фехтовальное — Сила или Ловкость, на выбор','attack melee рукопашная атака бросок атаки finesse'],
-    ['Атака дальнобойным оружием','к20 + мод. Ловкости + БМ','Метательное — той же характеристикой, что и в ближнем бою. Помеха, если в пределах 5 фт. враг, который видит вас и не недееспособен','ranged дальний бой лук арбалет метательное'],
+    ['Атака дальнобойным оружием','к20 + мод. Ловкости + БМ при владении','Метательное — той же характеристикой, что и в ближнем бою. Помеха, если в пределах 5 фт. враг, который видит вас и не недееспособен','ranged дальний бой лук арбалет метательное'],
     ['Урон оружием','кость оружия + мод. той же характеристики','Вторая атака лёгким оружием (сражение двумя оружиями) — без положительного модификатора','damage урон dmg two weapon fighting двуручный'],
     ['Попадание','итог ≥ КД цели','Натуральная 20 — всегда попадание, натуральная 1 — всегда промах','hit попал ac кд промах'],
     ['Критическое попадание','кости урона ×2, модификаторы ×1','Касается всех костей атаки: скрытая атака, божественная кара и т. п.','crit крит critical hit двадцатка natural 20'],
-    ['Безоружный удар','1 + мод. Силы, дробящий','К атаке — БМ (владеют все)','unarmed безоружный кулак удар'],
+    ['Безоружный удар','1 + мод. Силы, минимум 0 дробящего урона','К атаке добавляется БМ (владеют все)','unarmed безоружный кулак удар'],
     ['Укрытие','половинное +2 · три четверти +5','К КД и спасброскам Ловкости','cover укрытие стена',
       {h:['Укрытие','Эффект'], r:[['Половинное','+2 к КД и спасброскам Ловкости'],['Три четверти','+5 к КД и спасброскам Ловкости'],['Полное','Нельзя выбрать целью атаки или заклинания']]}],
     ['Захват','Сила (Атлетика) против Силы (Атлетика) или Ловкости (Акробатика) цели','Вместо одной атаки; цель не более чем на один размер больше вас','grapple захват хватка схватить'],
@@ -13609,15 +13858,15 @@ const FX_DATA=[
     ['Ячейки по уровню заклинателя','строка таблицы = уровень заклинателя','Мультикласс и полные заклинатели','spell slots ячейки заклинаний слоты таблица мультикласс',
       {h:['Ур.','1','2','3','4','5','6','7','8','9'], r:[['1','2','—','—','—','—','—','—','—','—'],['2','3','—','—','—','—','—','—','—','—'],['3','4','2','—','—','—','—','—','—','—'],['4','4','3','—','—','—','—','—','—','—'],['5','4','3','2','—','—','—','—','—','—'],['6','4','3','3','—','—','—','—','—','—'],['7','4','3','3','1','—','—','—','—','—'],['8','4','3','3','2','—','—','—','—','—'],['9','4','3','3','3','1','—','—','—','—'],['10','4','3','3','3','2','—','—','—','—'],['11','4','3','3','3','2','1','—','—','—'],['12','4','3','3','3','2','1','—','—','—'],['13','4','3','3','3','2','1','1','—','—'],['14','4','3','3','3','2','1','1','—','—'],['15','4','3','3','3','2','1','1','1','—'],['16','4','3','3','3','2','1','1','1','—'],['17','4','3','3','3','2','1','1','1','1'],['18','4','3','3','3','3','1','1','1','1'],['19','4','3','3','3','3','2','1','1','1'],['20','4','3','3','3','3','2','2','1','1']]}],
     ['Ритуал','+10 минут к времени накладывания','Ячейка не тратится; нужен признак «ритуал»','ritual ритуал'],
-    ['Усиление заговоров','на 5, 11 и 17 уровнях персонажа','','cantrip заговор скейл',
-      {h:['Уровень персонажа','Кости урона'], r:[['1–4','×1'],['5–10','×2'],['11–16','×3'],['17–20','×4']]}],
+    ['Усиление заговоров','Если указано в описании: на 5, 11 и 17 уровнях персонажа','Огненный снаряд добавляет кости. Мистический заряд добавляет лучи с отдельными атаками. Другие заговоры имеют собственные эффекты.','cantrip заговор скейл',
+      {h:['Уровень персонажа','Кости огненного снаряда'], r:[['1–4','×1'],['5–10','×2'],['11–16','×3'],['17–20','×4']]}],
   ]],
   ['Окружение и путешествия',[
     ['Падение','1к6 дробящего за каждые 10 фт.','Максимум 20к6; приземляется ничком, если не избежал урона','fall falling падение высота'],
     ['Прыжок в длину','значение Силы, фт. (с разбега 10 фт.)','С места — половина','long jump прыжок длина'],
-    ['Прыжок в высоту','3 + мод. Силы, фт. (с разбега 10 фт.)','С места — половина','high jump прыжок высота'],
+    ['Прыжок в высоту','3 + мод. Силы, минимум 0 футов (с разбега 10 футов)','С места — половина','high jump прыжок высота'],
     ['Задержка дыхания','1 + мод. Тел. минут (мин. 30 секунд)','Потом удушье: мод. Тел. раундов (мин. 1), затем 0 хитов','breath удушье задыхается под водой'],
-    ['Грузоподъёмность','значение Силы × 15 фунтов','Толкать, тянуть, поднимать — × 30 (скорость 5 фт.)','carry вес нагрузка груз',
+    ['Грузоподъёмность','значение Силы × 15 фунтов','Предел толкания, волочения и подъёма: Сила × 30 фунтов. При толкании или волочении сверх грузоподъёмности скорость 5 футов.','carry вес нагрузка груз',
       {h:['Размер','Множитель'], r:[['Крошечный','×½'],['Маленький, Средний','×1'],['Большой','×2'],['Огромный','×4'],['Громадный','×8']]}],
     ['Темп путешествия','быстрый 30 миль/день · обычный 24 · медленный 18','','travel pace путешествие скорость миля',
       {h:['Темп','В минуту','В час','В день','Эффект'], r:[['Быстрый','400 фт.','4 мили','30 миль','−5 к пассивной Внимательности'],['Обычный','300 фт.','3 мили','24 мили','—'],['Медленный','200 фт.','2 мили','18 миль','Можно двигаться скрытно']]}],
@@ -14061,8 +14310,8 @@ function charToStandard(c, G){
   const abilities={}; AB.forEach(k=>{ const n=num(ab[k]); if(n!=null) abilities[k]=n; });
   const skills={}; Object.keys(c.skills||{}).forEach(k=>{ if(c.skills[k]>0) skills[SKILL_RU2SLUG[k]||k]=c.skills[k]>1?'expertise':'proficient'; });
   const spellById=idv=>ARCHIVE.find(x=>x.id===idv)||(typeof CORE!=='undefined'?CORE.find(x=>x.id===idv):null);
-  const sc=c.spellcasting||{}; const prep=new Set(sc.prep||[]);
-  const spellList=(sc.known||[]).map(idv=>{ const e=spellById(idv); return e?{name:e.title, level:spellLvlOf(e), prepared:prep.has(idv)}:null; }).filter(Boolean);
+  const sc=grantedBook(spellContextOf(c)); const prep=new Set(sc.prep||[]);const spellCtx=spellContextOf(c);
+  const spellList=(sc.known||[]).map(idv=>{ const e=spellById(idv); return e?{name:e.title, level:spellLvlOf(e), prepared:prep.has(idv)||spellAlways(e,spellCtx)}:null; }).filter(Boolean);
   const std={
     name:c.name||'', class:roleLabel(c)||c.role||'', subclass:c.subcls||'', race:c.origin||'', background:c.bg||'', alignment:c.align||'',
     level:num(c.level), experience:num(c.xp), player:c.player||'',
@@ -14115,7 +14364,7 @@ function sanitizeImportedChar(s){
     name:str(s.name,60), player:str(s.player,40),
     role:str(s.role,50), subcls:str(s.subcls,50), origin:str(s.origin,50), bg:str(s.bg,50), align:str(s.align,40),
     level:str(s.level,12), prof:str(s.prof,8), xp:str(s.xp,12),
-    hp:str(s.hp,9), hpManual:s.hpManual?1:0, ac:str(s.ac,5), acManual:s.acManual?1:0, speed:str(s.speed,8), init:str(s.init,6), hd:str(s.hd,20), armor:str(s.armor,40), shield:s.shield?1:0,
+    hp:str(s.hp,9), hpManual:s.hpManual?1:0, ac:str(s.ac,5), acManual:s.acManual?1:0, speed:str(s.speed,8),...(s.speedManual!=null?{speedManual:s.speedManual?1:0}:{}),init:str(s.init,6),...(s.initManual!=null?{initManual:s.initManual?1:0}:{}),hd:str(s.hd,20), armor:str(s.armor,40), shield:s.shield?1:0,
     will:str(s.will,9), hum:str(s.hum,9), cond:str(s.cond,4), exh:str(s.exh,4), insp:s.insp?1:0,
     profs:str(s.profs,1000), cfeats:str(s.cfeats||s.feats,2000), rfeats:str(s.rfeats,2000), tfeats:str(s.tfeats,2000),
     traits:str(s.traits,1000), ideals:str(s.ideals,1000), bonds:str(s.bonds,1000), flaws:str(s.flaws,1000),
@@ -14125,22 +14374,29 @@ function sanitizeImportedChar(s){
   if(Array.isArray(s.inv)) out.inv=s.inv.slice(0,200).map(it=>({ n:str(it&&it.n,80), q:Math.max(1,parseInt(it&&it.q,10)||1) })).filter(it=>it.n);
   if(Array.isArray(s.history)) out.history=s.history.slice(0,200).map(h=>h&&typeof h==='object'?{t:str(h.t,80),g:str(h.g,20),at:parseInt(h.at,10)||0,note:str(h.note,2000),hid:str(h.hid,40),xp:Math.max(0,parseInt(h.xp,10)||0),gold:str(h.gold,40),loot:str(h.loot,120)}:null).filter(Boolean);
   if(Array.isArray(s.featsList)) out.featsList=s.featsList.slice(0,30).map(f=> (f&&typeof f==='object')?{n:str(f.n,60),lvl:Math.max(1,Math.min(20,parseInt(f.lvl,10)||1))}:{n:str(f,60),lvl:1}).filter(f=>f.n);
+  out.subrace=str(s.subrace,60);
+  if(s.mc?.cls&&s.mc.cls!==out.role&&Number(out.level)>1){out.mc={cls:str(s.mc.cls,50),subcls:str(s.mc.subcls,60),lvl:Math.min(Number(out.level)-1,Math.max(1,parseInt(s.mc.lvl,10)||1))};}
+  if(Array.isArray(s.levelClasses))out.levelClasses=classHistory({...out,levelClasses:s.levelClasses.filter(k=>typeof k==='string').slice(0,20)});
+  for(const key of ['hitDiceSpent'])if(s[key] && typeof s[key]==='object')out[key]=Object.fromEntries(Object.entries(s[key]).filter(([k])=>['6','8','10','12'].includes(k)).map(([k,v])=>[k,Math.max(0,Math.min(20,Number(v)||0))]));
+  if(s.innateUsed && typeof s.innateUsed==='object')out.innateUsed=Object.fromEntries(Object.entries(s.innateUsed).slice(0,30).filter(([id,v])=>id.length<=100&&v===true));
+  if(Number.isFinite(s.restHour))out.restHour=s.restHour;
   if(s.hpRolls && typeof s.hpRolls==='object') Object.keys(s.hpRolls).slice(0,20).forEach(k=>{ const n=parseInt(s.hpRolls[k],10); if(n>0) out.hpRolls[String(k).slice(0,3)]=Math.min(20,n); });
   if(s.abil && typeof s.abil==='object') KEYS.forEach(k=>{ if(s.abil[k]!=null) out.abil[k]=str(s.abil[k],3); });
   if(s.saves && typeof s.saves==='object') KEYS.forEach(k=>{ if(s.saves[k]) out.saves[k]=1; });
   if(s.skills && typeof s.skills==='object') Object.keys(s.skills).slice(0,40).forEach(k=>{ const lv=parseInt(s.skills[k],10); if(lv>0) out.skills[String(k).slice(0,40)]=Math.min(2,lv); });
   if(s.coins && typeof s.coins==='object') Object.keys(s.coins).slice(0,8).forEach(k=>{ const v=String(s.coins[k]).replace(/[^\d]/g,'').slice(0,9); if(v) out.coins[String(k).slice(0,6)]=v; });
-  if(Array.isArray(s.weapons)) out.weapons=s.weapons.slice(0,20).map(w=>({ n:str(w&&w.n,60), b:str(w&&w.b,20), d:str(w&&w.d,30), x:str(w&&w.x,80) }));
+  if(Array.isArray(s.weapons)) out.weapons=s.weapons.slice(0,20).map(w=>({ id:str(w?.id,100),auto:w?.auto===true,mastery:['yes','no'].includes(w?.mastery)?w.mastery:'auto',n:str(w&&w.n,60), b:str(w&&w.b,20), d:str(w&&w.d,30), x:str(w&&w.x,80) }));
   // ячейки в листе — {круг:{max,used}} (так их и выгружает exportChar); число по старинке тоже принимаем.
   // Раньше parseInt(объекта) давал NaN, и импорт своего же JSON терял все ячейки
   if(s.slots && typeof s.slots==='object') Object.keys(s.slots).forEach(k=>{ const ci=parseInt(k,10); if(!(ci>=1&&ci<=9)) return;
     const o=s.slots[k], mx=Math.min(9, parseInt(o&&typeof o==='object'?o.max:o,10)||0);
-    if(mx>0) out.slots[ci]={max:mx, used:Math.max(0,Math.min(mx, parseInt(o&&o.used,10)||0))}; });
+    if(mx>0) out.slots[ci]={...(o?.pactUsed!=null?{pactUsed:Math.max(0,Math.min(mx,Number(o.pactUsed)||0))}:{}),max:mx, used:Math.max(0,Math.min(mx, parseInt(o&&o.used,10)||0))}; });
   // книга заклинаний: классы — только известные заклинатели (имя класса идёт в разметку редактора), остальное — строки
   if(s.spellcasting && typeof s.spellcasting==='object'){ const sc=s.spellcasting, ids=a=>Array.isArray(a)?a.filter(x=>typeof x==='string').slice(0,400).map(x=>x.slice(0,80)):[];
-    const cls=(Array.isArray(sc.cls)?sc.cls:[]).filter(cn=>typeof cn==='string' && Object.prototype.hasOwnProperty.call(CASTERS, cn)).slice(0,4), lvls={}, known=ids(sc.known);
+    const cls=(Array.isArray(sc.cls)?sc.cls:[]).filter(cn=>typeof cn==='string' && (Object.hasOwn(CASTERS,cn)||['Воин','Плут'].includes(cn))).slice(0,4), lvls={}, known=ids(sc.known);
     cls.forEach(cn=>{ const v=sc.lvls&&sc.lvls[cn]; if(v!=null) lvls[cn]=str(v,2); });
-    out.spellcasting=(cls.length||known.length)?{cls, lvls, known, prep:ids(sc.prep)}:null; }
+    const links=map=>Object.fromEntries(known.filter(k=>Array.isArray(map?.[k])).map(k=>[k,ids(map[k]).slice(0,8).map(x=>str(x,75))]));
+    out.spellcasting=(cls.length||known.length)?{cls, lvls, known,extra:links(sc.extra),preparedBy:links(sc.preparedBy),grants:ids(sc.grants).filter(k=>known.includes(k)),prep:ids(sc.prep),source:Object.fromEntries(known.filter(k=>typeof sc.source?.[k]==='string').map(k=>[k,str(sc.source[k],75)]))}:null; }
   return out;
 }
 /* распаковка значения: поддерживаем «сырое» значение, {value:...} и {value:{data:...}} (формат LSS),
@@ -14404,7 +14660,7 @@ function trkAbsorbShared(){
     const p=m[trkCardKey(x)]; if(!p) return;
     if(p.hp!=null) x.hp=p.hp;
     if(p.thp!=null) x.thp=p.thp; else delete x.thp;   // щит игрока ведёт он сам — в столе он авторитетнее
-    if(p.init!=null) x.init=p.init;
+    if(Object.hasOwn(p,'init'))x.init=p.init;
     if(p.ds) x.ds=p.ds; else delete x.ds;
     if(Array.isArray(p.conds)) x.conds=p.conds;   // состояния игрок вешает на себя сам — публикация ГМа их не снимает
     if(p.conc!=null) x.conc=!!p.conc;
@@ -14684,12 +14940,13 @@ function trkCloudCardPatch(boardKey, cardKey, patch, when){
 }
 /* состояние карточки — ОДНО намерение «повесить/снять по имени», а не весь массив: ГМ и игрок, правящие
    состояния одновременно, писали свои копии conds целиком, и в CAS-очереди последний стирал добавленное другим */
+function breaksConcentration(name){return ['Без сознания','Недееспособен','Оглушён','Ошеломлён','Парализован','Окаменел'].includes(name);}
 function trkCondFlip(boardKey, cardKey, name, buff, on){
   trkWrite(v=>{ const s=trkFollow(v, boardKey); if(!s||!Array.isArray(s.list)) return;
     const t=s.list.find(r=>r && trkCardKey(r)===cardKey); if(!t) return;
     const cs=Array.isArray(t.conds)?t.conds:[], at=cs.findIndex(c=>c && c.t===name);
     if(on && at<0) cs.push(buff?{t:name,b:1}:{t:name}); else if(!on && at>=0) cs.splice(at,1); else return;
-    t.conds=cs; s.at=Date.now(); }, 'cond:'+boardKey+':'+cardKey+':'+name);
+    t.conds=cs;if(on&&!buff&&breaksConcentration(name))t.conc=false;s.at=Date.now(); }, 'cond:'+boardKey+':'+cardKey+':'+name);
 }
 /* глубокое слияние полей одной доски (позиция фишки, размер сетки, фон, журнал) */
 function trkCloudBoardMerge(boardKey, fields, key){
@@ -14798,7 +15055,7 @@ function trkSyncParty(replace){
     // у всех «при смерти». Посадим следующей отрисовкой или trkPartyCatchup, когда лист дойдёт
     if(!c) return;
     TRK.list.push({
-      name:(c&&c.name)||p.charName||p.name||'Игрок', init:parseInt((c&&c.init),10)||0,   // инициатива из листа, как в trkAddChar
+      name:(c&&c.name)||p.charName||p.name||'Игрок', init:null,   // ожидает броска инициативы
       hp:parseInt(String((c&&c.hp)||'').match(/\d+/)||'0',10),
       ac:(String((c&&c.ac)||'').match(/\d+/)||[''])[0],
       ava:(c&&c.ava)||'', charId:p.charId });
@@ -14878,9 +15135,9 @@ function trkPlayerHp(charId,d){
   if(!mine){ toast('Менять хиты можно только своему персонажу'); return; }
   const x=shared.list.find(r=>r && r.charId===charId); if(!x) return;
   const hp=Math.max(0,(parseInt(x.hp,10)||0)+d);
-  x.hp=hp; shared.at=Date.now();
+  x.hp=hp;if(hp===0)x.conc=false;shared.at=Date.now();
   renderTracker();
-  trkCloudCardPatch(vp, 'c:'+charId, {hp});
+  trkCloudCardPatch(vp, 'c:'+charId, hp===0?{hp,conc:false}:{hp});
 }
 const trkHead=edit=>`<div class="trk-head"><span class="th-av"></span><span class="th-in">ИН</span><span class="th-nm">Участник</span><span class="th-hp">ХП</span><span class="th-ac">КД</span>${edit?'<span class="th-del"></span>':''}</div>`;
 /* имена, которые не влезают в карточку, «плавают» туда-сюда: меряем переполнение и включаем анимацию */
@@ -14938,7 +15195,7 @@ const TRK_BUFFS=['Благословение','Вдохновение','Уско
 /* порядок хода: инициатива вниз, при равной — модификатор Ловкости (правило книги),
    и только потом исходный номер в списке: без него равные инициативы «перетасовывались» */
 function trkOrder(list){ return (list||[]).map((x,i)=>({x,i}))
-  .sort((a,b)=>((b.x.init||0)-(a.x.init||0))||((b.x.dexMod||0)-(a.x.dexMod||0))||(a.i-b.i)).map(o=>o.x); }
+  .sort((a,b)=>((b.x.init==null||b.x.init===''?-Infinity:Number(b.x.init))-(a.x.init==null||a.x.init===''?-Infinity:Number(a.x.init)))||(a.i-b.i)).map(o=>o.x); }
 /* карточка выбыла из боя: враг на нуле ХП либо персонаж с тремя провалами спасбросков */
 /* выбыл из боя: враг с нулевыми хитами (но только если хиты у него вообще были — монстр,
    которого ГМ добавил одним именем, живёт с hp 0 и ход получать должен) либо персонаж с тремя провалами */
@@ -14961,16 +15218,17 @@ function trkDexMod(x){
 }
 /* Бросок инициативы за всех врагов без инициативы: d20 + ЛОВ. Одинаковым существам
    (тот же статблок или имя) — ОДИН бросок на всех: за столом их водят одной пачкой.
-   Персонажам игроков не бросаем (инициативу ставят сами), но пустую подтягиваем из листа. */
+   Для персонажа с пустой инициативой используем к20 и его бонус из листа. */
 function trkRollInit(){
   if(!ADMIN) return;
   const rolls={}, said=[]; let n=0, seeded=0;
   (TRK.list||[]).forEach(x=>{
-    if(!x || (parseInt(x.init,10)||0)!==0) return;
-    if(!isFoeCard(x)){
+    if(!x || (x.init!=null && x.init!=='')) return;
+    if(x.charId){
       const c=x.charId?(CHARS_ALL[CUR_PROJECT]||[]).find(k=>k && k.id===x.charId):null;
-      const v=parseInt((c&&c.init),10)||0; if(!v) return;
-      x.init=v; seeded++;
+      if(!c) return;
+      const v=1+Math.floor(Math.random()*20)+(parseInt(c.init,10)||0);
+      x.init=v;seeded++;said.push((x.name||c.name||'Участник')+' '+v);
       trkSharedCardPatch(x, {init:v});   // инициатива игрока живёт в общем столе — публикация ГМа взяла бы оттуда старый ноль
       return;
     }
@@ -14980,7 +15238,7 @@ function trkRollInit(){
     x.init=rolls[g]+mod; n++;
   });
   if(!n && !seeded){ toast('Инициатива уже у всех расставлена'); return; }
-  trkLog('roll','Инициатива: '+(said.length?said.join(', ')+' (одинаковым — один бросок)':'по листам персонажей'));
+  trkLog('roll','Инициатива: '+(said.length?said.join(', ')+' (одинаковым существам один бросок)':'по листам персонажей'));
   trkSave(); trkRedraw(true);
 }
 /* Убираем карточки с доски: если среди них та, что сейчас ходит, ход заранее переводим
@@ -15004,7 +15262,7 @@ function trkKeepOnly(keep){
   TRK.list=TRK.list.filter(keep);
 }
 function trkMaxHp(x, proj){
-  if(x && x.charId){ const c=(CHARS_ALL[proj||CUR_PROJECT]||[]).find(k=>k && k.id===x.charId); const m=parseInt(String((c&&c.hp)||'').match(/\d+/)||'0',10); if(m) return m; }
+  if(x && x.charId){ const c=(CHARS_ALL[proj||CUR_PROJECT]||[]).find(k=>k && k.id===x.charId); const m=parseInt(String((c&&c.hp)||'').match(/\d+/)||'0',10); if(m) return Number(c.exh)>=4?Math.floor(m/2):m; }
   return parseInt(x&&x.max,10)||0;
 }
 function trkHpColor(p){ return p>.5?'var(--hp-ok)':p>.25?'var(--hp-mid)':'var(--hp-low)'; }
@@ -15102,7 +15360,7 @@ function trkApplyHp(i, hp, thp, extra){
   const patch=Object.assign({}, hpNum==null?null:{hp:hpNum}, {thp:thp||null},
     // боец поднялся с нуля — спасброски снимаются вместе с хитами, включая признак «стабилизирован»
     (hpNum!=null && hpNum>=1 && !isFoeCard(x)) ? {ds:null} : null,
-    extra||{});   // thp:null — deepAssign снимает поле совсем
+    hpNum===0?{conc:false}:null, extra||{});   // thp:null — deepAssign снимает поле совсем
   deepAssign(x, patch);
   if(x.charId){ trkSharedCardPatch(x, patch); trkRedraw(true); return; }
   const s=TRK_SHARED[gmBoardKey()];
@@ -15123,7 +15381,7 @@ function trkLiveHp(x){
   if(!isFoeCard(x)){ const sh=TRK_SHARED[gmBoardKey()]; const t=sh&&Array.isArray(sh.list)&&sh.list.find(r=>r&&trkCardKey(r)===trkCardKey(x)); if(t&&t.hp!=null) x.hp=t.hp; }
   return parseInt(x.hp,10)||0;
 }
-function trkConcToggle(i){ if(!ADMIN) return; const x=TRK.list[i]; if(!x) return; x.conc=!x.conc; if(x.charId) trkSharedCardSet(x,'conc',x.conc); else trkSave(); renderTracker(); }
+function trkConcToggle(i){ if(!ADMIN) return; const x=TRK.list[i]; if(!x) return;if(!x.conc&&(Number(x.hp)===0||(x.conds||[]).some(c=>!c.b&&breaksConcentration(c.t)))){toast('Персонаж не может поддерживать концентрацию');return;} x.conc=!x.conc; if(x.charId) trkSharedCardSet(x,'conc',x.conc); else trkSave(); renderTracker(); }
 function trkCondPick(i){
   if(!ADMIN) return; const x=TRK.list[i]; if(!x) return;
   const has=n=>(x.conds||[]).some(c=>c.t===n);
@@ -15146,6 +15404,7 @@ function trkCondToggle(i,name,isBuff){
   x.conds=x.conds||[];
   const at=x.conds.findIndex(c=>c.t===name);
   const had=at>=0;
+  if(!had&&!isBuff&&breaksConcentration(name))x.conc=false;
   if(had) x.conds.splice(at,1); else x.conds.push(isBuff?{t:name,b:1}:{t:name});
   trkLog('cond','ГМ '+(had?'снял':'навесил')+' «'+name+'» — '+(x.name||''));
   if(x.charId){ try{ localStorage.setItem('comik:tracker:v2', JSON.stringify(TRK_ALL)); }catch(e){}
@@ -15170,8 +15429,8 @@ function trkRowHtml(x,o){
   const cls=['tb-row', foe?'foe':'pc', active?'on-turn':'', dead?'dead':'', o.edit?'gm':'', gmds?'gmds':'', seld?'sel':''].filter(Boolean).join(' ');
   const check=o.edit?(foe?`<label class="tb-check"><input type="checkbox" ${seld?'checked':''} onchange="trkSelToggle(this.closest('[data-key]').dataset.key)" aria-label="Выбрать"></label>`:`<span class="tb-check"></span>`):'';
   const ini=o.edit
-    ? `<input class="tb-ini-in" inputmode="numeric" value="${esc(String(x.init??0))}" onchange="trkSet(${o.idx},'init',this.value)">`
-    : `<span class="v">${esc(String(x.init??0))}</span>`;
+    ? `<input class="tb-ini-in" inputmode="numeric" value="${esc(String(x.init??''))}" onchange="trkSet(${o.idx},'init',this.value)">`
+    : `<span class="v">${esc(String(x.init??''))}</span>`;
   const nm=o.edit
     ? `<input class="tb-nm-in" value="${esc(x.name||'')}" onchange="trkSet(${o.idx},'name',this.value)">`
     : `<span class="tb-nm-t"${o.openJs?` onclick="${o.openJs}" style="cursor:pointer"`:''}><span class="tb-nm-i">${esc(x.name||'—')}</span></span>`;
@@ -15634,8 +15893,8 @@ function trkRefresh(){
       if(thpBtn){ thpBtn.textContent=thp?('ВХ '+thp):'＋ВХ'; thpBtn.classList.toggle('on', thp>0); }
     }
     const iniIn=node.querySelector('.tb-ini-in');   // инициатива правится только в списке (на карточках её нет)
-    if(iniIn){ if(document.activeElement!==iniIn) iniIn.value=x.init??0; }
-    else { const t1=node.querySelector('.tb-ini .v'); if(t1) t1.textContent=x.init??0; }
+    if(iniIn){ if(document.activeElement!==iniIn) iniIn.value=x.init??''; }
+    else { const t1=node.querySelector('.tb-ini .v'); if(t1) t1.textContent=x.init??''; }
     });
   });
   // доска v2: ход сменился — метка «ход» и лента едут к новой карточке без полной перерисовки
@@ -15659,7 +15918,7 @@ function trkRefresh(){
     if(my){
       // панель игрока переезжает из доски в пульт (#pdock) — патчим там, где она сейчас
       const mp=document.querySelector('#trkBox .trk-me, #pdock .trk-me');
-      const mi=mp&&mp.querySelector('.tm-in'); if(mi && document.activeElement!==mi) mi.value=my.init??0;
+      const mi=mp&&mp.querySelector('.tm-in'); if(mi && document.activeElement!==mi) mi.value=my.init??'';
       const mh=mp&&mp.querySelector('.tm-st b.hp'); if(mh){ const mx=trkMaxHp(my,src.proj), mt=trkThp(my);
         mh.innerHTML=(parseInt(my.hp,10)||0)+(mx?'<i>/'+mx+'</i>':'')+(mt?'<em class="thp">+'+mt+'</em>':''); }
       try{ if(window.pdPatch) pdPatch(my); }catch(e){}   // полоса пульта: ХП и иниц
@@ -15898,7 +16157,7 @@ function trkStripCard(x, o){
       onclick="bv2Inspect(this.dataset.key)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bv2Inspect(this.dataset.key)}">
     <div class="bv2-ph"${ava?` style="background-image:url('${cssUrl(ava)}')"`:''}>
       ${ava?'':`<span class="bv2-lt">${esc((x.name||'?').slice(0,1).toUpperCase())}</span>`}
-      <div class="tb-ini" title="Инициатива"><span class="v">${esc(String(x.init??0))}</span></div>
+      <div class="tb-ini" title="Инициатива"><span class="v">${esc(String(x.init??''))}</span></div>
       ${active?'<span class="bv2-turn">ход</span>':''}
       ${dead?`<span class="bv2-skull" title="Выбыл">${SKULL_SVG}</span>`:''}
       ${x.conc?'<span class="bv2-conc" title="Концентрация">◈</span>':''}
@@ -16259,13 +16518,16 @@ function trkSet(i,field,val){
   const x=TRK.list[i]; if(!x) return;
   if(field==='name') x.name=val;
   else if(field==='ac') x.ac=(String(val).match(/\d+/)||[''])[0];
+  else if(field==='init'&&String(val).trim()==='')x.init=null;
   else x[field]=parseInt(val,10)||0;
   // карточка игрока: ХП/инициатива авторитетны в столе — пишем туда напрямую, без републикации,
   // иначе публикация возьмёт прежнее облачное значение и правка ГМа откатится
+  if(field==='hp'&&x.hp===0)x.conc=false;
   if((field==='hp'||field==='init'||field==='thp') && x.charId){
     // подняли выше нуля — спасброски снимаются тем же патчем: иначе признак «стабилизирован»
     // пережил бы лечение и в следующий раз молча запретил бы игроку бросать кубик
-    if(field==='hp' && !isFoeCard(x) && (parseInt(x.hp,10)||0)>=1){ delete x.ds; trkSharedCardPatch(x, {hp:x.hp, ds:null}); }
+    if(field==='hp' && x.hp===0){x.conc=false;trkSharedCardPatch(x,{hp:0,conc:false});}
+    else if(field==='hp' && !isFoeCard(x) && (parseInt(x.hp,10)||0)>=1){ delete x.ds; trkSharedCardPatch(x, {hp:x.hp, ds:null}); }
     else trkSharedCardSet(x, field, x[field]);
     trkRedraw(true); return; }
   // враг: мгновенно зеркалим в память, публикация возьмёт значение из локального списка
@@ -16283,9 +16545,9 @@ function trkPlayerHpSet(charId,val){
   const mine=(CHARS_ALL[boardProj(vp)]||[]).some(c=>c && c.id===charId && !c.deleted && SESSION && normTag(c.owner||'')===currentTag());
   if(!mine){ toast('Менять хиты можно только своему персонажу'); return; }
   const hp=Math.max(0,parseInt(val,10)||0);
-  const s=TRK_SHARED[vp]; if(s&&Array.isArray(s.list)){ const x=s.list.find(r=>r && r.charId===charId); if(x){ x.hp=hp; if(hp>=1 && x.ds) delete x.ds; s.at=Date.now(); } }
+  const s=TRK_SHARED[vp]; if(s&&Array.isArray(s.list)){ const x=s.list.find(r=>r && r.charId===charId); if(x){ x.hp=hp; if(hp===0)x.conc=false; if(hp>=1 && x.ds) delete x.ds; s.at=Date.now(); } }
   trkRedraw(true);
-  const patch={hp}; if(hp>=1) patch.ds=null;
+  const patch={hp}; if(hp>=1) patch.ds=null;else patch.conc=false;
   trkCloudCardPatch(vp, 'c:'+charId, patch);
 }
 /* карточка текущего игрока на активной доске */
@@ -16296,7 +16558,7 @@ function playerMyCard(vp){
 }
 function playerMaxHp(vp, charId){
   const c=(CHARS_ALL[boardProj(vp)]||[]).find(x=>x && x.id===charId);
-  return parseInt(String((c&&c.hp)||'').match(/\d+/)||'0',10)||0;
+  const hp=parseInt(c?.hp,10)||0; return Number(c?.exh)>=4?Math.floor(hp/2):hp;
 }
 /* панель под доской: свои Иниц/ХП/КД (иниц редактируется игроком) + кнопки урона и лечения,
    а при 0 ХП — спасброски от смерти */
@@ -16306,7 +16568,7 @@ function playerMePanel(vp){
   const dying = hp<=0;
   return `<div class="trk-me">
     <div class="tm-row">
-      <div class="tm-st"><span>Иниц</span><input class="tm-in" inputmode="numeric" value="${esc(String(my.init??0))}" onchange="playerInitSet(this.value)"></div>
+      <div class="tm-st"><span>Иниц</span><input class="tm-in" inputmode="numeric" value="${esc(String(my.init??''))}" onchange="playerInitSet(this.value)"></div>
       <div class="tm-st"><span>ХП</span><b class="hp${over?' over':''}">${hp}${maxHp?`<i>/${maxHp}</i>`:''}${thp?`<em class="thp">+${thp}</em>`:''}</b></div>
       <div class="tm-st"><span>КД</span><b>${my.ac?esc(String(my.ac)):'—'}</b></div>
     </div>
@@ -16327,29 +16589,29 @@ function playerCharBlock(vp, my){
     wpns.map(w=>`<div class="tm-atk-r"><span class="an">${esc(w.n||'—')}</span><span class="ab">${esc(w.b||'')}</span><span class="ad">${esc(w.d||'')}</span></div>`).join('')
   }</div></div>`:'';
   // заклинания (известные, сгруппированы по кругам; ★ — подготовленные; тап — карточка поверх)
-  const sc=c.spellcasting; let spHtml='';
+  const casterCtx=spellContextOf(c),sc=grantedBook(casterCtx);casterCtx.sc=sc;let spHtml='';
   if(sc && (sc.known||[]).length){
     const find=id=> ARCHIVE.find(x=>x.id===id) || CORE.find(x=>x.id===id);
     const by={}; (sc.known||[]).forEach(id=>{ const e=find(id); if(e){ const l=spellLvlOf(e); (by[l]=by[l]||[]).push(e); } });
     const groups=Object.keys(by).sort((a,b)=>a-b).map(l=>`<div class="tm-sp-grp"><span class="tm-sp-lh">${l==0?'Заговоры':l+' круг'}</span>${
       by[l].sort((a,b)=>a.title.localeCompare(b.title,'ru')).map(e=>{
-        const prep=l==0||(sc.prep||[]).indexOf(e.id)>=0;
+        const prep=spellAlways(e,casterCtx)||(sc.prep||[]).includes(e.id);
         return `<button class="tm-sp${prep?' prep':''}" onclick="openModal('${e.id}',true)">${esc(e.title)}</button>`;
       }).join('')
     }</div>`).join('');
-    spHtml=`<div class="tm-sec"><div class="tm-sec-h">Заклинания</div><div class="tm-sp-list">${groups}</div></div>`;
+    spHtml=innatePanel(c)+`<div class="tm-sec"><div class="tm-sec-h">Заклинания</div><div class="tm-sp-list">${groups}</div></div>`;
   }
   // ячейки заклинаний по кругам (тап по кружку — потратить/вернуть)
   const s=c.slots||{}; const lvls=Object.keys(s).filter(k=>s[k]&&s[k].max>0).sort((a,b)=>a-b);
   const slotHtml = lvls.length?`<div class="tm-sec"><div class="tm-sec-h">Ячейки заклинаний</div><div class="tm-slots">${
     lvls.map(l=>`<div class="tm-slot-line"><span class="sl">${l} круг</span><span class="pips">${
-      Array.from({length:s[l].max},(_,i)=>`<button class="pip${i<(s[l].used||0)?' used':''}" data-cid="${esc(c.id)}" onclick="trkSlotTap(this.dataset.cid,${l},${i})" aria-label="Ячейка"></button>`).join('')
+      Array.from({length:s[l].max},(_,i)=>`<button class="pip${slotButton(c,l,i).used?' used':''}" data-cid="${esc(c.id)}" onclick="trkSlotTap(this.dataset.cid,${l},${i})" title="${slotButton(c,l,i).label}" aria-label="${slotButton(c,l,i).label}">${slotButton(c,l,i).pact?'◇':''}</button>`).join('')
     }</span></div>`).join('')
   }</div></div>`:'';
   // отдых: быстрый и длительный (Z — храп) в одну строку
   const restHtml=`<div class="tm-rest">
-    <button class="tm-rest-b short" data-cid="${esc(c.id)}" onclick="trkRest(this.dataset.cid,'short')"><span class="zzz"><i>z</i></span> Быстрый отдых</button>
-    <button class="tm-rest-b long" data-cid="${esc(c.id)}" onclick="trkRest(this.dataset.cid,'long')"><span class="zzz"><i>z</i><i>z</i><i>z</i></span> Длительный отдых</button>
+    <button class="tm-rest-b short" data-cid="${esc(c.id)}" onclick="restPanel(this.dataset.cid,'short')"><span class="zzz"><i>z</i></span> Быстрый отдых</button>
+    <button class="tm-rest-b long" data-cid="${esc(c.id)}" onclick="restPanel(this.dataset.cid,'long')"><span class="zzz"><i>z</i><i>z</i><i>z</i></span> Длительный отдых</button>
   </div>`;
   return atkHtml + spHtml + slotHtml + playerCondsHtml(my) + restHtml + invMoneyBoard(c, charGame(c), canEdit(c));
 }
@@ -16377,6 +16639,7 @@ function pdCondToggle(name, buff){
   const my=playerMyCard(vp); if(!my) return;
   my.conds=my.conds||[];
   const at=my.conds.findIndex(c=>c && c.t===name), had=at>=0;
+  if(!had&&!buff&&breaksConcentration(name))my.conc=false;
   if(had) my.conds.splice(at,1); else my.conds.push(buff?{t:name,b:1}:{t:name});
   const s=TRK_SHARED[vp]; if(s) s.at=Date.now();
   trkRedraw(true);   // состав чипов — структурная правка (conds входит в trkComboSig); при зажатом пальце/вводе — дорисуется после
@@ -16388,30 +16651,61 @@ window.pdCondToggle=pdCondToggle;
 function trkSlotTap(charId,lvl,idx){
   const c=(CHARS_ALL[CUR_PROJECT]||[]).find(x=>x && x.id===charId); if(!c||!canEdit(c)) return;
   const s=c.slots&&c.slots[lvl]; if(!s) return;
-  s.used = (idx < (s.used||0)) ? idx : idx+1;   // тап по потраченной — вернуть, по свободной — потратить
+  toggleSlot(c,lvl,idx);   // тап по потраченной — вернуть, по свободной — потратить
   c.updatedAt=Date.now(); persistChars(); trkRedraw(true);
 }
 /* отдых с доски: длительный — ХП в максимум, ячейки/спасброски/истощение восстанавливаются;
    быстрый — ячейки договора (Колдун) восстанавливаются */
-function trkRest(charId, kind){
-  const vp=trkActiveForPlayer();
-  const c=(CHARS_ALL[CUR_PROJECT]||[]).find(x=>x && x.id===charId); if(!c||!canEdit(c)) return;
+function restDice(c){
+  const pool={};for(const part of sheetClassLevels(c)){const d=edClassDie(part.cls);if(d)pool[d]=(pool[d]||0)+part.lvl;}
+  return pool;
+}
+function restActor(id){
+  const vp=trkActiveForPlayer(), actor=TRK_SHARED[vp]?.list?.find(x=>x.charId===id);
+  return {vp,actor};
+}
+function restPanel(id,kind){
+  const c=charFind(id);if(!c||!canEdit(c))return;
+  const dialog=document.createElement('dialog');dialog.className='rest-panel';dialog.setAttribute('aria-label','Отдых персонажа');
+  const pool=restDice(c), short=kind==='short', spent=c.hitDiceSpent||{}, maxRecover=Math.max(1,Math.floor((Number(c.level)||1)/2));
+  dialog.innerHTML=`<form method="dialog"><h3>${short?'Короткий':'Продолжительный'} отдых</h3><p>${esc(c.name||'Персонаж')}</p>
+    ${short?'<p>После часа отдыха можно тратить кости по одной. Бросок и модификатор Телосложения определяют лечение.</p>':'<label>Час окончания по времени кампании<input name="hour" type="number" step="any" min="0" required placeholder="Например, 32"></label><label><input name="eligible" type="checkbox" required> Выполнены условия отдыха (обычно 8 часов), в начале был хотя бы 1 ХП</label><label><input name="meal" type="checkbox"> Были еда и питьё для снятия истощения</label>'}
+    ${Object.entries(pool).map(([d,n])=>short?`<button type="button" data-spend="${d}" ${(spent[d]||0)>=n?'disabled':''}>Потратить к${d} · осталось ${n-(spent[d]||0)}</button>`:`<label>Вернуть к${d} · потрачено ${spent[d]||0}<input type="number" data-recover="${d}" min="0" max="${Math.min(maxRecover,spent[d]||0)}" value="0"></label>`).join('')}
+    ${short?'':`<p>За отдых можно вернуть до ${maxRecover} костей.</p>`}
+    <output aria-live="polite"></output><div class="pacts"><button class="btn primary">Завершить отдых</button><button type="button" class="btn ghost" data-close>Закрыть</button></div></form>`;
+  document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
+  const form=dialog.querySelector('form'), out=form.querySelector('output');form.querySelector('[data-close]').onclick=()=>dialog.close();
+  form.querySelectorAll('[data-spend]').forEach(btn=>btn.onclick=()=>{
+    const live=charFind(id), d=Number(btn.dataset.spend);if(!live||!canEdit(live))return;
+    const {actor}=restActor(id);
+    const used=live.hitDiceSpent||={};if((used[d]||0)>=pool[d])return;
+    const roll=1+Math.floor(Math.random()*d), heal=Math.max(0,roll+abilModNum(live.abil?.con)), hp=actor?Math.min(trkMaxHp(actor),Number(actor.hp)+heal):null;
+    used[d]=(used[d]||0)+1;live.updatedAt=Date.now();persistChars();if(actor)trkPlayerHpSet(id,hp);
+    btn.textContent='Потратить к'+d+' · осталось '+(pool[d]-used[d]);btn.disabled=used[d]>=pool[d];out.textContent='На к'+d+' выпало '+roll+'. Лечение: '+heal+' ХП.'+(actor?' Теперь '+hp+' ХП на доске.':'');
+  });
+  form.onsubmit=ev=>{ev.preventDefault();const recover={};for(const input of form.querySelectorAll('[data-recover]'))recover[input.dataset.recover]=Number(input.value);
+    const ok=trkRest(id,kind,{hour:Number(form.elements.hour?.value),eligible:!!form.elements.eligible?.checked,meal:!!form.elements.meal?.checked,recover});
+    if(ok===true)dialog.close();else out.textContent=ok||'Отдых недоступен.';
+  };
+}
+function trkRest(charId, kind, opts={}){
+  const c=charFind(charId);if(!c||!canEdit(c))return false;
+  const {vp,actor}=restActor(charId);
   if(kind==='long'){
-    Object.keys(c.slots||{}).forEach(k=>{ if(c.slots[k]) c.slots[k].used=0; });
-    if(c.death){ c.death.s=0; c.death.f=0; }
-    const ex=parseInt(c.exh,10)||0; if(ex>0) c.exh=ex-1;
-    const maxHp=playerMaxHp(vp,charId);
-    if(vp && maxHp){ const m=playerMyCard(vp); if(m){ m.hp=maxHp; if(m.ds) delete m.ds; const s=TRK_SHARED[vp]; if(s) s.at=Date.now(); trkCloudCardPatch(vp, trkCardKey(m), {hp:maxHp, ds:null}); } }
-    c.updatedAt=Date.now(); persistChars();
-    toast('Длительный отдых: ХП и ячейки восстановлены');
-  } else {
-    const warlock=!!(c.spellcasting && (c.spellcasting.cls||[]).indexOf('Колдун')>=0);
-    if(warlock) Object.keys(c.slots||{}).forEach(k=>{ if(c.slots[k]) c.slots[k].used=0; });
-    c.updatedAt=Date.now(); persistChars();
-    // короткий отдых восстанавливает только «короткие» ресурсы (ячейки Колдуна); ХП/ячейки остальных — в длительный
-    toast(warlock?'Короткий отдых: ячейки договора Колдуна восстановлены':'Короткий отдых: у этого класса нет ресурсов на короткий отдых — ХП и ячейки восстанавливает длительный');
+    if(!opts.eligible||!Number.isFinite(opts.hour)||opts.hour<0)return 'Укажите время и условия отдыха.';
+    if(Number.isFinite(c.restHour)&&opts.hour-c.restHour<24)return 'После предыдущего продолжительного отдыха должно пройти 24 игровых часа.';
+    const spent=c.hitDiceSpent||{}, restore=opts.recover||{},limit=Math.max(1,Math.floor((Number(c.level)||1)/2));
+    if(Object.values(restore).reduce((a,b)=>a+b,0)>limit||Object.entries(restore).some(([d,v])=>!Number.isInteger(v)||v<0||v>(spent[d]||0)))return 'Проверьте количество возвращаемых костей.';
+    for(const [d,n] of Object.entries(restore))spent[d]=(spent[d]||0)-n;
+    c.hitDiceSpent=spent;c.restHour=opts.hour;c.innateUsed={};
+    for(const slot of Object.values(c.slots||{})){slot.used=0;delete slot.pactUsed;}
+    if(c.death){c.death.s=0;c.death.f=0;}
+    if(opts.meal&&Number(c.exh)>0)c.exh=Number(c.exh)-1;
+    if(actor){const patch={hp:trkMaxHp(actor),ds:null,thp:null};deepAssign(actor,patch);trkCloudCardPatch(vp,trkCardKey(actor),patch);}
+  }else{
+    const pact=pactFor(c),slot=c.slots?.[pact?.circle];if(slot){slot.used=slotPool(slot,pact.circle,pact).used;slot.pactUsed=0;}
   }
-  trkRedraw(true);
+  c.updatedAt=Date.now();persistChars();trkRedraw(true);toast(kind==='long'?'Продолжительный отдых завершён':'Короткий отдых завершён');return true;
 }
 /* результат последнего броска d20 живёт в блоке несколько секунд: за столом тост
    успевает уехать (телефон в кармане, палец на экране), а отметку нужно сверить глазами */
@@ -16482,7 +16776,7 @@ function dsStabilize(){
 function playerInitSet(val){
   const vp=trkActiveForPlayer(); if(!vp) return;
   if(!playerMyCard(vp)) return;
-  const iv=parseInt(val,10)||0;
+  const iv=String(val).trim()===''?null:(parseInt(val,10)||0);
   const my=playerMyCard(vp); if(!my) return; my.init=iv; const s=TRK_SHARED[vp]; if(s) s.at=Date.now();
   trkRedraw();   // своя строка и порядок хода — сразу; если поле ещё в фокусе (change от тапа по кнопке) — по focusout
   trkCloudCardPatch(vp, trkCardKey(my), {init:iv});
@@ -16517,9 +16811,9 @@ function playerHpAdjust(mode){
     const my=playerMyCard(vp); if(!my) return;
     if(!dmg && my.ds && (my.ds.f||0)>=3){ toast('Персонаж мёртв — вернуть его может только Мастер'); return; }
     const cur=parseInt(my.hp,10)||0, thp=trkThp(my), mx=playerMaxHp(vp,my.charId);
-    const prev={hp:cur, thp:thp, ds:my.ds?JSON.parse(JSON.stringify(my.ds)):null};   // для «↶ Отменить» (копия: deepAssign правит ds на месте)
+    const prev={hp:cur, thp:thp, conc:!!my.conc, ds:my.ds?JSON.parse(JSON.stringify(my.ds)):null};   // для «↶ Отменить» (копия: deepAssign правит ds на месте)
     const r=trkHpCalc(cur, thp, mx, n, dmg);   // урон сначала съедает ВХ, лечение упирается в максимум листа
-    const patch={hp:r.hp, thp:r.thp||null}; let died=false;
+    const patch={hp:r.hp, thp:r.thp||null}; if(r.hp===0)patch.conc=false; let died=false;
     if(dmg){
       const eat=Math.min(thp,n);   // «за ноль» считаем по остатку урона, который прошёл сквозь щит
       if(trkMassiveDeath(my, cur, n-eat, boardProj(vp))){ patch.ds={s:0,f:3}; died=true; }  // урон «за ноль» ≥ макс. ХП — мгновенная смерть
@@ -16541,7 +16835,7 @@ function playerHpUndo(vp, key, set, prev, n, dmg){
   const s=TRK_SHARED[vp]; const my=s&&Array.isArray(s.list)&&s.list.find(r=>r&&trkCardKey(r)===key);
   if(!my || (parseInt(my.hp,10)||0)!==set){ toast('ХП уже изменили'); return; }
   // то же условие — и на свежем значении из облака: правку ГМа, которую мы ещё не успели получить, не затираем
-  trkCloudCardPatch(vp, key, {hp:prev.hp, thp:prev.thp||null, ds:prev.ds||null}, t=>(parseInt(t.hp,10)||0)===set);
+  trkCloudCardPatch(vp, key, {hp:prev.hp, thp:prev.thp||null, conc:prev.conc, ds:prev.ds||null}, t=>(parseInt(t.hp,10)||0)===set);
   trkRedraw(true);
   trkLog(dmg?'heal':'dmg',(my.name||'Игрок')+' отменяет '+(dmg?'урон ':'лечение ')+n+' ('+prev.hp+' ХП)');
   toast('Отменено · '+prev.hp+' ХП');
@@ -16738,10 +17032,10 @@ function trkLiveStart(){
     window.addEventListener('offline', trkSyncBadge);   // значок «офлайн» — сразу, не дожидаясь первой неудачной отправки
   }
 }
-function trkHp(i,d){ const x=TRK.list[i]; if(!x) return; x.hp=Math.max(0,(parseInt(x.hp,10)||0)+d); trkSave(); renderTracker(); }
+function trkHp(i,d){ const x=TRK.list[i]; if(!x) return; x.hp=Math.max(0,(parseInt(x.hp,10)||0)+d);if(x.hp===0)x.conc=false;trkSave(); renderTracker(); }
 function trkDel(i){ const x=TRK.list[i]; if(x){ trkLog('del','ГМ убрал: '+(x.name||'участник')); TRK_SEL.delete(trkCardKey(x)); trkActiveBeforeRemove([trkCardKey(x)]); if(x.charId && !x.pin){ TRK.skip=TRK.skip||{}; TRK.skip[x.charId]=1; } } TRK.list.splice(i,1); trkSave(); renderTracker(); }
 function trkClear(){ TRK.list=[]; TRK.party=''; TRK.round=1; TRK.activeKey=''; TRK.skip={}; TRK_SEL.clear(); trkSave(); renderTracker(); }
-function trkSort(){ TRK.list.sort((a,b)=>(b.init||0)-(a.init||0)); trkSave(); renderTracker(); }
+function trkSort(){ TRK.list=trkOrder(TRK.list); trkSave(); renderTracker(); }
 function trkAddManual(){
   const el=document.getElementById('trk-add'); const v=el?el.value.trim():'';
   if(!v) return;
@@ -16751,7 +17045,7 @@ function trkAddManual(){
   const m=v.match(/^(.+?)[\s\u00b7]+(\d{1,5})(?:\s*\/\s*(\d{1,5}))?$/);
   let name=v, hp=0, max=0;
   if(m && m[1].trim()){ name=m[1].trim(); hp=parseInt(m[2],10)||0; max=(m[3]!=null?(parseInt(m[3],10)||0):hp); }
-  TRK.list.push({name:name, init:0, hp:hp, max:max, ac:'', foe:true, uid:uid()});
+  TRK.list.push({name:name, init:null, hp:hp, max:max, ac:'', foe:true, uid:uid()});
   trkLog('add','ГМ добавил: '+name+(max?(' ('+hp+'/'+max+')'):''));
   trkSave(); renderTracker();
 }
@@ -16773,7 +17067,7 @@ function trkAddChar(id){
   const el=document.getElementById('trk-add'); if(el) el.value='';
   if(TRK.list.some(x=>x.charId===c.id)){ toast('Уже на доске'); return; }
   const owned = c.owner && normTag(c.owner)!==currentTag(); // чужой персонаж (игрока) — не pin, чтобы синхронизация партии им управляла
-  TRK.list.push({ name:c.name, init:parseInt(c.init,10)||0,
+  TRK.list.push({ name:c.name, init:null,
     hp:parseInt(String(c.hp||'').match(/\d+/)||'0',10),
     ac:(String(c.ac||'').match(/\d+/)||[''])[0], ava:c.ava||'', charId:c.id, pin:!owned, foe:!owned });
   trkLog('add','На доску добавлен: '+c.name+(owned?' (игрок)':' (NPC)'));
@@ -16788,7 +17082,7 @@ function trkAddBeast(id){
   const ac=(String(st.ac||'').match(/\d+/)||[''])[0];
   const dexMod=statMod(st.dex);
   const el=document.getElementById('trk-add'); if(el) el.value='';
-  const card={name:c.title, init:0, hp, max:hp, ac, ava:c.img||'', foe:true, uid:uid(), srcId:c.id};   // srcId — откуда взят статблок
+  const card={name:c.title, init:null, hp, max:hp, ac, ava:c.img||'', foe:true, uid:uid(), srcId:c.id};   // srcId — откуда взят статблок
   if(dexMod!=null) card.dexMod=dexMod;   // модификатор Ловкости — для броска инициативы
   TRK.list.push(card);
   trkLog('add','ГМ добавил существо: '+c.title);
@@ -16842,7 +17136,7 @@ function gmCreaturePanel(x,i){
         <button class="tm-btn dmg" onclick="gmHpPrompt(${i},'dmg')">− Урон</button>
         <button class="tm-btn heal" onclick="gmHpPrompt(${i},'heal')">＋ Лечение</button>
         <button class="tm-btn" onclick="trkThpPrompt(${i})" title="Временные хиты">＋ВХ${th?' '+th:''}</button>
-        <div class="gm-cre-init"><span>Иниц</span><input inputmode="numeric" value="${esc(String(x.init??0))}" onchange="trkSet(${i},'init',this.value)"></div>
+        <div class="gm-cre-init"><span>Иниц</span><input inputmode="numeric" value="${esc(String(x.init??''))}" onchange="trkSet(${i},'init',this.value)"></div>
       </div>
       ${isFoeCard(x)?`<div class="gm-cre-more"><button class="btn ghost xs" onclick="gmCreDup(${i})">＋ ещё такой же</button></div>`:''}
       ${gmCreatureBody(x,i)}
@@ -16867,27 +17161,27 @@ function beastActions(e){
   const add=(name,txt,pri)=>{
     if(!txt) return;
     const t=String(txt);
-    const a=t.match(/([+−–-]\s*\d+)\s*к\s*попаданию/i);
+    const a=t.match(/([+−–-]\s*\d+)\s*к\s*попаданию/i)||(name==='Атаки'?t.match(/([+−–-]\d+)\s*\(\d+\s*[dк]\s*\d+/i):null);
     // кубов урона в строке бывает два: «17 (2к10+6) колющего урона ПЛЮС 3 (1к6) урона огнём».
     // Второй берём только после «плюс»/«и ещё» — «или» (двуручным/метательным) означает выбор, а не добавку
     const all=[...t.matchAll(new RegExp(BEAST_DICE_RE.source,'ig'))];
     const d=all[0]||null;
+    const extras=[];
     let d2=null, d2t='';
     for(let k=1;k<all.length;k++){
       const gap=t.slice(all[k-1].index+all[k-1][0].length, all[k].index);
-      if(/\bили\b/i.test(gap)) break;
-      if(!/плюс|и ещё|и еще/i.test(gap)) continue;
-      d2=all[k];
-      const tail=t.slice(all[k].index+all[k][0].length, all[k].index+all[k][0].length+40);
-      const ty=tail.match(/\s*(?:урона\s+)?([А-Яа-яЁё]+(?:\s+энергией)?)/);   // «огнём», «кислотой», «некротической энергией»
-      d2t=ty?ty[1].replace(/^урон[аы]?$/i,''):'';
-      break;
+      const after=t.slice(all[k].index+all[k][0].length,all[k+1]?.index??t.length);
+      const mode=/спасброс|при провале/i.test(gap+' '+after)?'save':/(?:^|\s)или(?:\s|$)/i.test(gap)?'choice':/плюс|и ещё|и еще/i.test(gap)?'add':'note';
+      const label=after.match(/^\s*(?:урона\s+)?([А-Яа-яЁё]+(?:\s+энергией)?)/)?.[1]||'';
+      extras.push({expr:diceNorm(all[k][1]),mode,label,half:/половин/i.test(after)});
+      if(!d2&&mode==='add'){d2=all[k];d2t=label;}
+
     }
     if(!a && !d) return;
-    const key=(name||'')+'|'+(a?a[1]:'')+'|'+(d?d[1]:'')+'|'+(d2?d2[1]:''); if(seen.has(key)) return; seen.add(key);
+    const key=t+'|'+(name||'')+'|'+(a?a[1]:'')+'|'+(d?d[1]:'')+'|'+(d2?d2[1]:''); if(seen.has(key)) return; seen.add(key);
     out.push({ name:(String(name||'Атака').trim()||'Атака'), pri:pri||0,
       atk:a?parseInt(a[1].replace(/[−–]/g,'-').replace(/\s+/g,''),10):null,
-      dmg:d?diceNorm(d[1]):'', dmg2:d2?diceNorm(d2[1]):'', dmg2t:d2t||'' });
+      dmg:d?diceNorm(d[1]):'', dmg2:d2?diceNorm(d2[1]):'', dmg2t:d2t||'',extras,text:t });
   };
   (e.sections||[]).forEach(s=>{ if(!s) return; const h=String(s.h||'');
     add(h.includes('·')?h.split('·').pop():h, s.t, /действие|реакци|атак/i.test(h)?0:1); });
@@ -16895,7 +17189,7 @@ function beastActions(e){
   (e.dossier||[]).forEach(d=>{ if(d && !BEAST_STAT_DOS.has((d.k||'').trim())) add(d.k, d.v, 1); });
   if(!out.length) add(e.title, e.body, 1);   // самодельные карточки ГМа: атака может быть прямо в описании
   // сначала действия и реакции, потом особенности с кубами (у древних драконов их два десятка) — и не больше восьми
-  return out.sort((a,b)=>a.pri-b.pri).slice(0,8);
+  return out.sort((a,b)=>a.pri-b.pri);
 }
 /* Компактный статблок: КД, скорость, опасность и характеристики с модификаторами — сеткой как в досье */
 function gmBeastStatHtml(e){
@@ -16911,30 +17205,32 @@ function gmBeastStatHtml(e){
     cells.push(`<div class="dstat abil"><label>${esc(lbl(k))}</label><div class="dsv">${esc(String(sc))}${mn!=null?` <span class="dsmod">${fmtBonus(mn)}</span>`:''}</div></div>`); });
   return cells.length?`<div class="gm-sb"><div class="dstat-grid">${cells.join('')}</div></div>`:'';
 }
+function critDamage(expr){const p=parseDice(expr);return p?(2*p.c)+'d'+p.sides+(p.mod?fmtBonus(p.mod):''):expr;}
 function gmActionsHtml(i, acts){
   if(!acts.length) return '';
   return `<div class="gm-sb"><div class="dstat-head">Действия</div><div class="gm-act">${acts.map((a,ai)=>`<div class="gm-act-r">
       <div class="gm-act-n">${esc(a.name)}</div>
       <div class="gm-act-b">${a.atk!=null?`<button class="gm-rb hit" onclick="gmCreRoll(${i},${ai},'hit')">${bi('dice')}попадание <b>${fmtBonus(a.atk)}</b></button>`:''}${a.dmg?`<button class="gm-rb dmg" onclick="gmCreRoll(${i},${ai},'dmg')">${bi('dice')}урон <b>${esc(a.dmg)}${a.dmg2?(' + '+a.dmg2):''}</b></button>`:''}</div>
+      ${a.atk!=null&&a.dmg?`<button class="gm-rb" onclick="gmCreRoll(${i},${ai},'crit')">Критический урон</button>`:''}
+      ${(a.extras||[]).map((part,k)=>part.mode==='add'?'':`<button class="gm-rb" onclick="gmCreRoll(${i},${ai},'extra',${k})">${part.mode==='choice'?'Вариант урона':part.mode==='save'?'Урон по спасброску':'Доп. бросок'} · ${esc(part.expr)}</button>`).join('')}
+      ${a.extras?.length?`<details><summary>Условия атаки</summary><p>${esc(a.text)}</p></details>`:''}
     </div>`).join('')}</div></div>`;
 }
 /* бросок прямо с доски: результат в тост (ГМ смотрит на пульт) и в журнал (видно, что было в бою) */
-function gmCreRoll(i, ai, kind){
-  const x=TRK.list[i]; if(!x) return;
-  const e=gmBeastOf(x); if(!e) return;
-  const a=(beastActions(e)||[])[ai]; if(!a) return;
-  const expr=(kind==='hit') ? ('d20'+fmtBonus(a.atk||0)) : a.dmg;
-  const r=rollDice(expr); if(!r){ toast('Не разобрал кубы'); return; }
-  let s=(x.name||e.title||'Существо')+' · '+a.name+': '+(kind==='hit'?'попадание ':'урон ')+r.txt;
-  // добавочный урон статблока бросаем той же кнопкой: отдельной её никто бы не нажал, а в бою он есть всегда
-  if(kind==='dmg' && a.dmg2){
-    const r2=rollDice(a.dmg2);
-    if(r2) s+=' плюс '+r2.txt+(a.dmg2t?(' '+a.dmg2t):'')+' · всего '+((r.total||0)+(r2.total||0));
-  }
-  if(kind==='hit' && r.rolls[0]===20) s+=' — крит!';
-  else if(kind==='hit' && r.rolls[0]===1) s+=' — провал';
-  trkLog('roll', s);
-  toast(s, {ms:3600});
+const creatureCritical=new WeakMap();
+function gmCreRoll(i,ai,kind,k){
+  const x=TRK.list[i],e=x&&gmBeastOf(x),a=e&&beastActions(e)[ai];if(!a)return;
+  const hit=kind==='hit',part=kind==='extra'?a.extras[k]:null;
+  if(kind==='extra'&&!part)return;
+  const critical=kind==='crit'||(kind==='dmg'&&creatureCritical.get(x)===ai);
+  const expr=hit?'d20'+fmtBonus(a.atk||0):part?part.expr:critical?critDamage(a.dmg):a.dmg;
+  const roll=rollDice(expr);if(!roll){toast('У этой атаки нет формулы броска');return;}
+  let msg=(x.name||e.title)+' · '+a.name+' · '+(hit?'попадание':part?'дополнительный бросок':critical?'критический урон':'урон')+' '+roll.txt;
+  if(hit){if(roll.rolls[0]===20)creatureCritical.set(x,ai);else creatureCritical.delete(x);if(creatureCritical.get(x)===ai)msg+=' · критическое попадание';else if(roll.rolls[0]===1)msg+=' · промах';}
+  else if(part){if(part.half)msg+=' · половина '+Math.floor(roll.total/2);}
+  else{let total=roll.total;for(const bonus of a.extras.filter(b=>b.mode==='add')){const r=rollDice(critical?critDamage(bonus.expr):bonus.expr);if(r){total+=r.total;msg+=' + '+r.txt;}}
+    if(total!==roll.total)msg+=' · всего '+total;creatureCritical.delete(x);}
+  trkLog('roll',msg);toast(msg,{ms:3600});
 }
 /* «＋ ещё такой же»: второй гоблин к первому — те же статы и статблок, свой uid и номер в имени.
    Хиты бросаем по кубам из бестиария («7 (2к6)»), иначе вся стая будет с одинаковым ХП. */
@@ -16948,7 +17244,7 @@ function gmCreDup(i){
   const max=parseInt(x.max,10)||0;
   // у копии НЕТ charId: ключ карточки из него и состоит, два «c:<id>» на доске слились бы в один.
   // Фото листа остаётся через avaId — его игроки достанут из того же листа, что и оригинал
-  const c={name:base+' '+(n+1), init:parseInt(x.init,10)||0, hp:max||(parseInt(x.hp,10)||0), max,
+  const c={name:base+' '+(n+1), init:x.init??null, hp:max||(parseInt(x.hp,10)||0), max,
     ac:x.ac||'', ava:x.ava||'', foe:true, uid:uid()};
   const aid=x.charId||x.avaId; if(aid) c.avaId=aid;
   if(x.srcId) c.srcId=x.srcId;
@@ -16975,12 +17271,12 @@ function gmSheetRef(c){
     wpns.map(w=>`<div class="tm-atk-r"><span class="an">${esc(w.n||'—')}</span><span class="ab">${esc(w.b||'')}</span><span class="ad">${esc(w.d||'')}</span></div>`).join('')
   }</div></div>`:'';
   let sp='';
-  const sc=c.spellcasting;
+  const spellCtx=spellContextOf(c), sc=grantedBook(spellCtx);spellCtx.sc=sc;
   if(sc && (sc.known||[]).length){
     const find=id=>ARCHIVE.find(a=>a.id===id)||CORE.find(a=>a.id===id);
     const by={}; (sc.known||[]).forEach(id=>{ const e=find(id); if(e){ const l=spellLvlOf(e); (by[l]=by[l]||[]).push(e); } });
     const groups=Object.keys(by).sort((a,b)=>a-b).map(l=>`<div class="tm-sp-grp"><span class="tm-sp-lh">${l==0?'Заговоры':l+' круг'}</span>${
-      by[l].sort((a,b)=>a.title.localeCompare(b.title,'ru')).map(e=>`<button class="tm-sp" onclick="openModal('${e.id}',true)">${esc(e.title)}</button>`).join('')
+      by[l].sort((a,b)=>a.title.localeCompare(b.title,'ru')).map(e=>`<button class="tm-sp${spellAlways(e,spellCtx)||(sc.prep||[]).includes(e.id)?' prep':''}" onclick="openModal('${e.id}',true)">${esc(e.title)}</button>`).join('')
     }</div>`).join('');
     sp=`<div class="tm-sec"><div class="tm-sec-h">Заклинания</div><div class="tm-sp-list">${groups}</div></div>`;
   }
@@ -17042,26 +17338,30 @@ function openLevelUp(id){
 function renderLevelUp(){
   const c=CHARS.find(x=>x.id===LVLUP.id); if(!c) return;
   const cur=parseInt(c.level,10)||1, to=LVLUP.to, G=charGame(c);
-  const cls=luClassCard(c);
-  let feats=[], slotsRow=null;
+  const which=c.mc&&LVLUP.secondary?c.mc.cls:c.role, cls=edClassCard(which), target=(sheetClassLevels(c).find(x=>x.cls===which)?.lvl||0)+to-cur;
+  let feats=[];
   if(cls && cls.table && cls.table.rows){
-    const row=cls.table.rows.find(r=>parseInt(r[0],10)===to);
+    const row=cls.table.rows.find(r=>parseInt(r[0],10)===target);
     if(row){
-      if(cls.table.slots) slotsRow=row.slice(-cls.table.slots);
       const fcol=cls.table.cols.findIndex(h=>/умени/i.test(h));
       if(fcol>=0 && row[fcol] && row[fcol]!=='—') feats=row[fcol].split(/,\s*(?![^(]*\))/);
     }
   }
   const opts=[]; for(let l=Math.min(cur+1,20); l<=20; l++) opts.push(`<option value="${l}"${l===to?' selected':''}>${l}</option>`);
-  const slotsHtml=slotsRow?`<div class="kv"><div class="k">Ячейки заклинаний</div><div class="v">${slotsRow.map((n,i)=>(n&&n!=='—')?`${i+1} круг: ${esc(n)}`:'').filter(Boolean).join(' · ')||'—'}</div></div>`:'';
+  const future=sheetClassLevels({...c,level:to,mc:c.mc?{...c.mc,lvl:(Number(c.mc.lvl)||1)+(LVLUP.secondary?to-cur:0)}:null});
+  const pools=magicPools(future), lines=pools.slots.flatMap((n,i)=>n?[(i+1)+' круг: '+n]:[]);
+  if(pools.pact)lines.push('Договор: '+pools.pact.count+' × '+pools.pact.circle+' круг');
+  const slotsHtml=lines.length?`<div class="kv"><div class="k">Ячейки после повышения</div><div class="v">${lines.map(esc).join(' · ')}</div></div>`:'';
+
   document.getElementById('modal').innerHTML=`
     <button class="x" onclick="closeModal()" aria-label="Закрыть">✕</button>
     <div class="top">${rune('character',24)}<span class="clabel">Повышение уровня</span></div>
     <h2>${esc(c.name)}</h2>
+    ${c.mc?.cls?`<label>Какой класс повысить<select onchange="LVLUP.secondary=this.selectedIndex===1;renderLevelUp()"><option>${esc(c.role)}</option><option ${LVLUP.secondary?'selected':''}>${esc(c.mc.cls)}</option></select></label>`:''}
     <div class="field"><label>Новый уровень</label>
       <select onchange="LVLUP.to=parseInt(this.value,10);renderLevelUp()">${opts.join('')}</select></div>
     <div class="kv"><div class="k">${sheetL(G).prof}</div><div class="v">+${profByLvl(to)} (пересчитается автоматически)</div></div>
-    ${feats.length?`<div class="kv"><div class="k">Новое на ${to} уровне</div><div class="v">${feats.map(esc).join(', ')}</div></div>`:''}
+    ${feats.length?`<div class="kv"><div class="k">Умения класса · уровень ${target}</div><div class="v">${feats.map(esc).join(', ')}</div></div>`:''}
     ${slotsHtml}
     ${cls?`<p class="note">Детали умений — в карточке класса «${esc(cls.title)}» в архиве${feats.some(f=>/архетип|традиц|клятв|путь|коллег/i.test(f))?'; не забудь выбрать опцию архетипа':''}.</p>`:'<p class="note">Карточка класса не найдена — обновится только уровень и бонус.</p>'}
     <div class="pacts">
@@ -17073,16 +17373,33 @@ function renderLevelUp(){
 async function applyLevelUp(){
   const c=CHARS.find(x=>x.id===LVLUP.id); if(!c||!canEdit(c)) return;
   const to=LVLUP.to, G=charGame(c);
-  c.level=String(to);
-  c.prof='+'+profByLvl(to);
-  const cls=luClassCard(c);
-  if(sheetHasMagic(G) && cls && cls.table && cls.table.slots){
-    const row=cls.table.rows.find(r=>parseInt(r[0],10)===to);
-    if(row){
-      const sl=row.slice(-cls.table.slots), out={};
-      sl.forEach((n,i)=>{ const m=parseInt(n,10); if(m>0) out[i+1]={max:m, used:Math.min((c.slots&&c.slots[i+1]&&c.slots[i+1].used)||0, m)}; });
-      if(Object.keys(out).length) c.slots=out;
+  const old=Number(c.level)||1;
+  if(!Number.isInteger(to)||to<=old||to>20)return;
+  const before=sheetClassLevels(c), chosen=LVLUP.secondary&&c.mc?.cls?c.mc.cls:c.role;
+  const die=edClassDie(chosen), gain=to-old, oldPact=pactFor(c), oldSlots=c.slots||{};
+  if(CORE_GAMES.includes(G)&&die){
+    const history=classHistory(c);for(let i=old;i<to;i++)history.push(chosen);c.levelClasses=history;
+    if(!Number(c.hpManual)&&Number(c.hp)>0){
+      const con=abilModNum(c.abil?.con), sr=subraceInfo(c.origin,c.subrace);
+      const subclass=before.find(x=>x.cls===chosen)?.sub||'';
+      const extra=(Number(sr?.hpLvl)||0)+(chosen==='Чародей'&&/дракон/i.test(subclass)?1:0);
+      c.hp=String(Number(c.hp)+gain*(Math.max(1,Math.floor(die/2)+1+con)+extra)+featHpBonus(c.featsList,to)-featHpBonus(c.featsList,old));
     }
+  }
+  if(chosen!==c.role)c.mc={...c.mc,lvl:(Number(c.mc.lvl)||1)+gain};
+  c.level=String(to); c.prof='+'+profByLvl(to);
+  for(const w of c.weapons||[]){if(!w.auto||!w.id)continue;const card=ARCHIVE.find(e=>e.id===w.id);if(card)Object.assign(w,weaponNumbers(c,card,w.mastery));}
+  const classes=sheetClassLevels(c), pools=magicPools(classes);
+  if(CORE_GAMES.includes(G)&&die)c.hd=classes.map(x=>x.lvl+'к'+edClassDie(x.cls)).join(' + ');
+  if(sheetHasMagic(G)&&classes.some(x=>CASTERS[x.cls]||thirds(x))){
+    const totals=pools.slots.slice();if(pools.pact)totals[pools.pact.circle-1]=(totals[pools.pact.circle-1]||0)+pools.pact.count;
+    const was=oldPact&&oldSlots[oldPact.circle]?slotPool(oldSlots[oldPact.circle],oldPact.circle,oldPact).pactUsed:0;
+    c.slots={};totals.forEach((max,i)=>{if(!max)return;const k=i+1,prev=oldSlots[k],pact=pools.pact?.circle===k?pools.pact.count:0;
+      const used=prev?slotPool(prev,k,oldPact).used:0;
+      c.slots[k]={max,used:Math.min(max-pact,used)+Math.min(was,pact),...(pact?{pactUsed:Math.min(was,pact)}:{})};
+    });
+    const sc=c.spellcasting||(c.spellcasting={known:[],prep:[]});sc.cls=classes.filter(x=>CASTERS[x.cls]||thirds(x)).map(x=>x.cls);
+    sc.lvls=Object.fromEntries(classes.filter(x=>sc.cls.includes(x.cls)).map(x=>[x.cls,x.lvl]));
   }
   c.updatedAt=Date.now();
   openPlayer(c.id); toast('Уровень повышен до '+to);
@@ -17119,7 +17436,8 @@ function diceNorm(s){ return String(s==null?'':s).replace(/\s+/g,'').replace(/[�
 function parseDice(s){
   const m=diceNorm(s).match(/^(\d*)d(\d+)([+-]\d+)?$/);
   if(!m) return null;
-  const c=Math.min(30, Math.max(1, parseInt(m[1]||'1',10)||1)), sides=parseInt(m[2],10)||0;
+  const c=Number(m[1]||1), sides=Number(m[2]);
+  if(!Number.isSafeInteger(c)||c<1||c>10000) return null;
   if(sides<2 || sides>1000) return null;   // «1d0» и прочий мусор из досье не бросаем
   return {c, sides, mod:parseInt(m[3]||'0',10)||0};
 }
@@ -19923,7 +20241,7 @@ function openInstallHelp(){
       '<div class="pd-ava"'+(ava?(' style="background-image:url(\''+cssUrl(ava)+'\')"'):'')+'>'+
         (ava?'':esc(((my.name||'?').trim().charAt(0)||'?').toUpperCase()))+'</div>'+
       '<div class="pd-nm"><b>'+esc(my.name||'—')+'</b><span>ваш персонаж</span></div>'+
-      '<div class="pd-st pd-ini" title="Инициатива"><input class="pd-in" inputmode="numeric" aria-label="Инициатива" value="'+esc(String(my.init==null?0:my.init))+
+      '<div class="pd-st pd-ini" title="Инициатива"><input class="pd-in" inputmode="numeric" aria-label="Инициатива" value="'+esc(String(my.init??''))+
         '" onchange="playerInitSet(this.value)"></div>'+
       '<div class="pd-hp">'+
         '<button class="pd-hpb dmg" onclick="playerHpAdjust(\'dmg\')" title="Получить урон">−</button>'+
@@ -19953,7 +20271,7 @@ function openInstallHelp(){
   window.pdPatch=function(my){
     var d=document.getElementById('pdock'); if(!d || !my) return;
     var ini=d.querySelector('.pd-in');
-    if(ini && document.activeElement!==ini) ini.value=(my.init==null?0:my.init);
+    if(ini && document.activeElement!==ini) ini.value=(my.init??'');
     var maxHp=0; try{ maxHp=playerMaxHp(trkActiveForPlayer(), my.charId)||0; }catch(e){}
     var hp=parseInt(my.hp,10)||0, thp=trkThp(my);
     var pct = maxHp ? Math.max(0,Math.min(100,Math.round(hp/maxHp*100))) : (hp>0?100:0);
@@ -20418,7 +20736,7 @@ select:focus-visible,summary:focus-visible,[tabindex]:focus-visible,
       var cls='dk-row'+(key===b.activeKey?' on':'')+(dead?' dead':'')+(b.gm?' can':'');
       // ключ (uid/charId из общего стола) — в data-атрибут: E() внутри JS-строки обработчика не защищает
       h+='<div class="'+cls+'"'+(b.gm?' data-key="'+E(key)+'" onclick="shelfSetTurn(this.dataset.key)"':'')+'>'+
-         '<span class="dk-ini">'+E(String(x.init==null?0:x.init))+'</span>'+
+         '<span class="dk-ini">'+E(String(x.init??''))+'</span>'+
          '<span class="dk-nm"><span class="n">'+E(x.name||'—')+'</span>'+
            (max?'<span class="dk-bar"><i style="width:'+pct+'%;background:'+trkHpColor(pct/100)+'"></i></span>':'')+
          '</span>'+
