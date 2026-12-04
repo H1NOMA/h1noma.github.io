@@ -68,6 +68,13 @@ async function verifyCards(page) {
   for(const size of [DESK,PHONE,{width:320,height:700}]) {
     await page.setViewportSize(size);
     await verifyDisclosureLayout(page,size.width);
+    const human=await card(page,'classic','srd-chelovek');
+    const geometry=await human.evaluate(el=>{
+      const box=el.querySelector('.dos-sheet > .dos-rows'), rows=[...box.children];
+      return {photo:!!el.querySelector('.has-img .dos-img img'),count:rows.length,
+        full:Math.abs(rows.at(-1).getBoundingClientRect().width-box.clientWidth)<2};
+    });
+    assert.deepEqual(geometry,{photo:true,count:3,full:true});
     const carpet=await card(page,'classic','srd-kover-samolet');
     for(const [weight,speed] of [[200,'80 футов'],[201,'40 футов'],[400,'40 футов'],[401,'Не поднимет']]){
       await carpet.locator('input[data-ar=load]').fill(String(weight));

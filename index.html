@@ -1849,10 +1849,8 @@
   .chrono-tools{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
   .chrono-tools .btn{flex:1 1 auto;min-width:110px}
   /* --- досье-карточки --- */
-  /* content-visibility:auto включает paint containment и срезает фото-«досье» по рамке карточки —
-     карточкам с фото его выключаем (в сетке их всё равно не больше SEC_SHOWN) */
-  .card.has-img{overflow:visible;padding-right:74px;content-visibility:visible}
-  .card .cimg{position:absolute;top:-8px;right:-8px;width:62px;height:62px;border-radius:12px;overflow:hidden;border:1px solid var(--line2);box-shadow:0 8px 18px rgba(0,0,0,.45);transform:rotate(3deg);background:#2b2825}
+  .card.has-img{padding-inline-end:84px}
+  .card .cimg{position:absolute;inset-block-start:12px;inset-inline-end:12px;width:58px;height:66px;overflow:hidden;border-radius:6px;background:var(--surface2)}
   .card .cimg img{width:100%;height:100%;object-fit:cover;display:block}
   .dossier{position:relative;margin:10px 0 6px}
   .dos-head{display:flex;gap:14px;align-items:flex-start}
@@ -4014,7 +4012,8 @@ html.is-web .app-cta:not([hidden]){display:flex}
 .ar-card .dos-head{align-items:center}
 .ar-card .dos-img{margin:0;transform:none;box-shadow:none;max-width:32%}
 .ar-card .dos-kick{letter-spacing:.12em}
-.ar-card .dos-rows,.ar-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:1px;margin:14px 0 0;border:1px solid var(--line2);border-radius:10px;overflow:hidden;background:var(--line)}
+.ar-card .dos-rows,.ar-card .ar-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;margin:14px 0 0;border:1px solid var(--line2);border-radius:10px;overflow:hidden;background:var(--line)}
+.ar-card :is(.dos-rows,.ar-stats)>.dos-row:last-child:nth-child(odd){grid-column:1/-1}
 .ar-card .dos-row{display:block;margin:0;background:var(--bg2);padding:10px 12px;border:0;min-width:0}
 .ar-card .dos-row .k{padding:0;letter-spacing:.055em;font-size:.65rem;line-height:1.4}
 .ar-card .dos-row .v{margin:4px 0 0;font-size:.9rem;color:var(--txt);white-space:pre-line}
@@ -4071,12 +4070,14 @@ html.is-web .app-cta:not([hidden]){display:flex}
 .ar-card .ar-stats .v{font-family:var(--f-disp);font-size:1.12rem;font-weight:650}
 .ar-stats .v small{font-size:.72rem;line-height:1.3;font-weight:400;color:var(--dim)}
 .modal:has(>.ar-card){background:var(--bg2)}
-.ar-card[data-category=spells] .dos-rows{grid-template-columns:repeat(2,minmax(0,1fr))}
-.ar-card[data-sub=locations] .has-img .dos-head{position:relative;isolation:isolate;display:flex;align-items:flex-end;min-height:170px;padding:15px;border-radius:8px;overflow:hidden;background:#242323}
-.ar-card[data-sub=locations] .has-img .dos-head-main{z-index:1}
-.ar-card[data-sub=locations] .has-img .dos-img{position:absolute;inset:0;width:100%;height:100%;border:0;max-width:none;border-radius:0}
-.ar-card[data-sub=locations] .has-img .dos-img::after{position:absolute;content:'';inset:0;background:linear-gradient(0deg,rgba(8,9,12,.94),rgba(8,9,12,.03) 90%)}
-.ar-card[data-sub=locations] .has-img .dos-head h2,.ar-card[data-sub=locations] .has-img .dos-kick{color:white}
+.ar-card .has-img .dos-head{display:grid;grid-template-columns:clamp(72px,27%,144px) minmax(0,1fr);grid-template-areas:"photo title";gap:clamp(12px,3cqi,22px);align-items:center;padding-bottom:14px;border-bottom:1px solid var(--line2)}
+.ar-card .has-img .dos-head-main{grid-area:title}
+.ar-card .has-img .dos-img{grid-area:photo;width:100%;height:auto;max-width:none;aspect-ratio:1;border:0;border-radius:8px;background:var(--surface2)}
+.ar-card .has-img .dos-img img{object-fit:contain}
+.ar-card[data-sub=locations] .has-img .dos-head{grid-template-columns:minmax(0,1fr);grid-template-areas:"photo" "title"}
+.ar-card[data-sub=locations] .has-img .dos-img{aspect-ratio:3/1;max-height:200px}
+.ar-card[data-sub=locations] .has-img .dos-img img{object-fit:cover}
+@container (max-width:275px){.ar-card .dos-rows,.ar-card .ar-stats{grid-template-columns:minmax(0,1fr)}}
 @container (max-width:370px){
   .ar-table td,.ar-table th{padding:7px;min-width:3.5em}
   .ar-card .dos-img{width:70px;height:70px}
@@ -7063,15 +7064,16 @@ function openModal(id, overlay){
   const injuries=archiveView.injuries(e);
   const attacks=archiveView.attacks(e);
   const facts=list=>list.map(r=>`<div class="dos-row"><dt class="k">${esc(r.k)}</dt><dd class="v">${esc(r.v)}</dd></div>`).join('');
-  const dossier=(e.dossier||[]).filter(r=>r.k||r.v);
+  const hasFact=v=>v!=null && String(v).trim()!=='' && !/^[-–—]+$/.test(String(v).trim());
+  const dossier=(e.dossier||[]).filter(r=>r && (r.k||r.v!=null));
   const beast=e.sub==='bestiary', spell=e.cat==='spells';
   const spellFacts=new Set(['Время накладывания','Дистанция','Компоненты','Длительность']);
   const extraFacts=dossier.filter(r=>beast?!BEAST_STAT_DOS.has((r.k||'').trim()):spell&&!spellFacts.has(r.k));
-  const rows=beast||injuries?'':facts(spell?dossier.filter(r=>spellFacts.has(r.k)):dossier);
+  const rows=beast||injuries?'':facts(dossier.filter(r=>hasFact(r.v) && (!spell||spellFacts.has(r.k))));
   let statBlock='',primaryStats='';
   if(e.sub==='bestiary'){
     const st=beastStat(e);
-    const primary=[['ac','КД'],['hp','Хиты'],['speed','Скорость'],['cr','Опасность']].filter(([k])=>st[k]!=null && st[k]!=='').map(([k,label])=>({k:label,v:st[k]}));
+    const primary=[['ac','КД'],['hp','Хиты'],['speed','Скорость'],['cr','Опасность']].filter(([k])=>hasFact(st[k])).map(([k,label])=>({k:label,v:st[k]}));
     const original=dossier.filter(r=>BEAST_STAT_DOS.has((r.k||'').trim()));
     const grid=deityStatHtml(e);
     primaryStats=primary.length?`<dl class="ar-stats">${primary.map(r=>{
