@@ -62,12 +62,58 @@ async function verifyDisclosureLayout(page,width) {
   if(width<=PHONE.width)assert(scroll.wide&&scroll.moved,'Широкая таблица должна прокручиваться внутри карточки, '+width);
   await page.evaluate(()=>{closeOverlay();closeModal();});
 }
+async function verifyReadableTables(page,width) {
+  const bard=await card(page,'classic','srd-bard');
+  const row=bard.locator('.lvl-tbl tbody tr').nth(9);
+  const layout=await row.evaluate(tr=>{
+    const [level,bonus,features]=tr.cells;
+    const fragments=cell=>{
+      const node=cell.firstChild,range=document.createRange();
+      return [...node.textContent.matchAll(/\S+/g)].map(match=>{
+        range.setStart(node,match.index);
+        range.setEnd(node,match.index+match[0].length);
+        return range.getClientRects().length;
+      });
+    };
+    const wrap=tr.closest('.lvl-wrap');
+    return {level:level.textContent,bonus:bonus.textContent,features:features.textContent,
+      words:[level,bonus,features].flatMap(fragments),featureWidth:features.clientWidth,wrapWidth:wrap.clientWidth};
+  });
+  assert.equal(layout.level,'10');assert.equal(layout.bonus,'+4');
+  assert.match(layout.features,/Вдохновение.*Компетентность.*Тайны магии/);
+  assert(layout.words.every(n=>n===1),'Бард 10, слова и числа должны оставаться целыми при '+width+' px: '+JSON.stringify(layout));
+  assert(layout.featureWidth>=Math.min(190,layout.wrapWidth*.55),'Ширина умений барда: '+JSON.stringify(layout));
+  const filter=bard.locator('[data-ar=level]'),summary=bard.locator('.ar-level-summary');
+  await filter.selectOption('10');
+  assert.equal(await bard.locator('.lvl-tbl tbody tr:not([hidden])').count(),1);
+  assert.equal(await summary.locator('.ar-level-feature dd').textContent(),layout.features);
+  assert.deepEqual(await summary.locator('.ar-level-slots dd').allTextContents(),['4','3','3','3','2']);
+  const compact=await bard.evaluate(el=>el.clientWidth<=520);
+  assert.equal(await summary.isVisible(),compact);
+  assert.equal(await row.isVisible(),!compact);
+  if(compact)assert(await summary.evaluate(el=>el.querySelector('.ar-level-feature').clientWidth>=el.clientWidth-32));
+  await filter.selectOption('');
+  assert.equal(await summary.isVisible(),false);
+  assert.equal(await bard.locator('.lvl-tbl tbody tr:visible').count(),20);
+  const warlock=await card(page,'classic','srd-koldun');
+  const invocations=warlock.locator('details.sec').filter({has:page.locator('summary',{hasText:/^Воззвания/})});
+  await invocations.locator(':scope > summary').click();
+  const ability=invocations.locator('.abil-tbl > tbody > tr').first();
+  const bounds=await ability.evaluate(tr=>({
+    width:tr.closest('.abil-wrap').clientWidth,desc:tr.lastElementChild.clientWidth,
+    cardWidth:tr.closest('.ar-card').clientWidth,cardScroll:tr.closest('.ar-card').scrollWidth
+  }));
+  if(bounds.cardWidth<=520)assert(bounds.desc>=bounds.width*.9,'Описание воззвания на ширину строки: '+JSON.stringify(bounds));
+  assert(bounds.cardScroll<=bounds.cardWidth+1);
+  await page.evaluate(()=>closeModal());
+}
 async function verifyCards(page) {
   await page.evaluate(()=>{setProject('classic');return parseBestiary();});
   await page.waitForFunction(()=>ARCHIVE.some(x=>x.id==='srd-goblin'));
   for(const size of [DESK,PHONE,{width:320,height:700}]) {
     await page.setViewportSize(size);
     await verifyDisclosureLayout(page,size.width);
+    await verifyReadableTables(page,size.width);
     const human=await card(page,'classic','srd-chelovek');
     const geometry=await human.evaluate(el=>{
       const box=el.querySelector('.dos-sheet > .dos-rows'), rows=[...box.children];
@@ -111,8 +157,8 @@ async function verifyCards(page) {
   assert.match(await city.locator('.body details').innerText(),/родину/);
   const wizard=await card(page,'classic','srd-volshebnik');
   await wizard.locator('[data-ar=level]').selectOption('2');
-  assert.equal(await wizard.locator('.lvl-tbl tbody tr:visible').count(),1);
-  assert.equal(await wizard.locator('.lvl-tbl tbody tr:visible .lv').textContent(),'2');
+  assert.equal(await wizard.locator('.lvl-tbl tbody tr:not([hidden])').count(),1);
+  assert.equal(await wizard.locator('.lvl-tbl tbody tr:not([hidden]) .lv').textContent(),'2');
   const tp=await card(page,'classic','srd-teleportaciya');
   await tp.locator('[data-ar=row]').selectOption('6');
   assert.match(await tp.locator('tbody tr:visible').innerText(),/51-100/);
