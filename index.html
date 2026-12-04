@@ -2874,6 +2874,8 @@
 
   /* ====== Лист: книга заклинаний ====== */
   .sp-clsrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+  .sp-book>label{margin-bottom:10px}
+  .sp-book .sp-source{display:grid;gap:7px;line-height:1.45;margin:12px 0 8px}
   .sp-cls{font-family:var(--f-mono);font-size:.7rem;letter-spacing:.04em;color:var(--muted);background:var(--surface2);border:var(--hair) solid var(--line2);border-radius:999px;padding:8px 13px;cursor:pointer}
   .sp-cls.on{color:var(--red-ink);border-color:rgba(var(--accent-rgb),.55);background:var(--red-soft);font-weight:700}
   .sp-auto-hint{font-family:var(--f-mono);font-size:.63rem;line-height:1.55;color:var(--red-ink);background:var(--red-soft);border:var(--hair) solid rgba(var(--accent-rgb),.4);border-radius:10px;padding:9px 11px;margin-bottom:12px}
@@ -4044,7 +4046,7 @@ html.is-web .app-cta:not([hidden]){display:flex}
 .ar-widget h3{font-family:var(--f-disp);font-size:1.2rem}
 .ar-result{display:block;margin:8px 0;color:var(--txt);line-height:1.55;font-weight:600}
 .ar-result:empty{display:none}
-.ar-pick{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px 12px;max-width:100%;font-size:.82rem;font-weight:600;color:var(--txt);margin:2px 12px 8px 0}
+.ar-pick{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px 12px;max-width:100%;font-size:.82rem;font-weight:600;color:var(--txt);margin:12px 12px 4px 0}
 .ar-pick select,.ar-pick input{max-width:100%;min-width:0;min-height:40px;padding:6px 10px;background:var(--bg2);color:var(--txt);border:1px solid var(--line2);border-radius:7px;font:inherit}
 .ar-pick input{width:7em}
 .ar-scroll{overflow-x:auto;max-width:100%;margin:9px 0;overscroll-behavior-x:contain;border:1px solid var(--line2);border-radius:8px}
@@ -4187,7 +4189,7 @@ html[data-project=skazki] #view-news .welcome-frame::before{inset:7px;border-col
 html[data-project=gw] #view-news .welcome-frame::after{inset:6px;background:repeating-linear-gradient(135deg,#e8bc42 0 3px,transparent 3px 7px) right bottom/50px 5px no-repeat}
 html[data-project=assimilation] #view-news .welcome-frame::before{inset:7px;border-style:solid dashed;border-color:#974c51}
 </style>
-<link rel="stylesheet" href="welcome.css?v=321">
+<link rel="stylesheet" href="welcome.css?v=325">
 </head>
 <body>
 <script>/* сохранённый сеттинг — сразу, ещё до скриптов (по нему играет заставка). Закрытый владельцем
@@ -10825,7 +10827,7 @@ function spCurCounts(){
   return {cantrips, leveled};
 }
 function sheetSpellBlock(p){
-  return `<div class="field"><label>Книга заклинаний</label><div id="${p}-spellui"></div></div>`;
+  return `<div class="field sp-book"><label>Книга заклинаний</label><div id="${p}-spellui"></div></div>`;
 }
 function renderSpellUI(){
   SP=grantedBook(spellContext());
@@ -10838,7 +10840,7 @@ function renderSpellUI(){
   w.innerHTML=`
     <div class="sp-clsrow">${chips}</div>
     ${lvlIn}
-    <label>Источник заклинаний<select onchange="SP_SOURCE=this.value;renderSpPickList()"><option value="">Все источники</option>${[...new Set([...SP.cls,...(spRaceMagic().cantrips?['Наследие']:[]),...(SP.cls.includes('Бард')?['Тайны магии']:[]),...formClasses(SP_PFX).filter(c=>c.sub&&['Жрец','Друид','Изобретатель','Паладин'].includes(c.cls)).flatMap(c=>domainSpellNames[c.sub]?['Умение: '+c.cls]:['По описанию: '+c.cls])])].map(k=>`<option ${SP_SOURCE===k?'selected':''}>${esc(k)}</option>`).join('')}</select></label>
+    <label class="sp-source">Источник заклинаний<select onchange="SP_SOURCE=this.value;renderSpPickList()"><option value="">Все источники</option>${[...new Set([...SP.cls,...(spRaceMagic().cantrips?['Наследие']:[]),...(SP.cls.includes('Бард')?['Тайны магии']:[]),...formClasses(SP_PFX).filter(c=>c.sub&&['Жрец','Друид','Изобретатель','Паладин'].includes(c.cls)).flatMap(c=>domainSpellNames[c.sub]?['Умение: '+c.cls]:['По описанию: '+c.cls])])].map(k=>`<option ${SP_SOURCE===k?'selected':''}>${esc(k)}</option>`).join('')}</select></label>
     <div id="${SP_PFX}-sp-lim" class="sp-lim"></div>
     ${(SP.cls.length||spRaceMagic().cantrips)?`
     <details class="sp-pick" id="${SP_PFX}-sp-pick">

@@ -95,7 +95,7 @@
 /* TERRA. Снимок с крыш, бумажная полоска и два оттиска одной машинки. */
 [data-project="terra"] .terra-welcome {
   --wf-image: url('img/hero-terra-fog.jpg'); --wf-photo-width: min(100%, 473px);
-  --wf-veil: linear-gradient(180deg, transparent, #111e2512 24%, #13242db0 39%, #17262ef7 51%, #16242bf7);
+  --wf-veil: linear-gradient(180deg, transparent, #111e2512 24%, #13242daa 39%, #17262ed4 56%, #16242be0);
   --wf-base: #20323a; --wf-ink: #f8f4e9; --wf-accent: #e0d7bc; --wf-edge: #455254; --wf-radius: 2px;
   --wf-heading: 'Terra Title', 'Courier New', monospace; --wf-type: 'Terra Body', 'Courier New', monospace;
   --wf-heading-weight: 400; --wf-heading-size: clamp(24px, 7.7cqi, 29px); --wf-body-size: clamp(15.5px, 4.65cqi, 17px); --wf-leading: 1.27; --wf-tracking: -.055em;
@@ -116,8 +116,11 @@
 #view-news #heroPeek:where(.terra-welcome) { padding: 10px 0; justify-content: flex-start; }
 #view-news #heroPeek:where(.terra-welcome) .hp-in { position: relative; z-index: 2; }
 #view-news #heroPeek:where(.terra-welcome) .hp-in::before { content: ""; display: block; height: 55px; }
-#view-news #heroPeek:where(.terra-welcome) .welcome-copy { margin: 0; padding: 6px 20px; background: var(--wf-paper); }
+#view-news #heroPeek:where(.terra-welcome) .welcome-copy { margin: 0; padding: 6px 20px; }
 #view-news #heroPeek:where(.terra-welcome) .hp-set { position: relative; z-index: 3; color: var(--wf-accent); background: var(--wf-paper); }
+@media (max-width: 539px) {
+  #view-news .terra-welcome { --wf-photo-width: 100%; }
+}
 
 /* Планшет и телефон в альбомной ориентации: у карточки и её раскрытой копии
    одинаковый кадр. На компьютере у новостей отдельная узкая колонка. */

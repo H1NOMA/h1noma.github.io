@@ -229,6 +229,13 @@ async function peek(b, shots) {
       await page.waitForTimeout(800);                 // пружина раскрытия — 620 мс
       const r = await peekBox(page);
       if (!r) { check(false, `${tag}: тап по пилюле раскрывает приветствие`); continue; }
+      if (p === 'terra') {
+        const layer = await page.locator('#heroPeek .welcome-copy').evaluate(copy => {
+          const css = getComputedStyle(copy);
+          return [css.backgroundColor, css.backgroundImage];
+        });
+        check(layer[0] === 'rgba(0, 0, 0, 0)' && layer[1] === 'none', tag + ': город виден за текстом раскрытой рамки');
+      }
       if (shots) await page.screenshot({ path: `${shots}/newsfx-peek-${w}-${p}.png` });
       const rod = r.nl ? 11 : 0;                      // стержни свитка торчат за блок
       // сам блок не прокручивается: scrollHeight больше лишь на стержень (overflow у свитка visible)

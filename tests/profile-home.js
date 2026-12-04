@@ -117,6 +117,16 @@ async function checkProfile(page) {
   await page.evaluate(() => openProfileCard());
   await profile.getByRole('button', {name:'Новый персонаж'}).click();
   await page.locator('#np-name').waitFor();
+  await page.locator('#modal').getByRole('button',{name:'Магия',exact:true}).click();
+  const book=page.locator('#np-spellui');
+  await book.getByRole('button',{name:'Колдун',exact:true}).click();
+  const spaced=await book.getByLabel('Источник заклинаний').evaluate(select=>{
+    const label=select.closest('label'),text=document.createRange();
+    text.selectNodeContents(label.firstChild);
+    const line=text.getBoundingClientRect();
+    return line.top-label.previousElementSibling.getBoundingClientRect().bottom>=10 && select.getBoundingClientRect().top-line.bottom>=5;
+  });
+  assert(spaced,'Подпись источника заклинаний отделена от кнопок классов и поля выбора');
   await page.evaluate(() => closeModal());
   await page.setViewportSize(DESK);
   await page.evaluate(() => openProfileCard());

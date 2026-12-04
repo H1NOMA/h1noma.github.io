@@ -84,6 +84,11 @@ async function verifyReadableTables(page,width) {
   assert(layout.words.every(n=>n===1),'Бард 10, слова и числа должны оставаться целыми при '+width+' px: '+JSON.stringify(layout));
   assert(layout.featureWidth>=Math.min(190,layout.wrapWidth*.55),'Ширина умений барда: '+JSON.stringify(layout));
   const filter=bard.locator('[data-ar=level]'),summary=bard.locator('.ar-level-summary');
+  const filterGap=await filter.evaluate(select=>{
+    const label=select.closest('label');
+    return label.getBoundingClientRect().top-label.previousElementSibling.getBoundingClientRect().bottom;
+  });
+  assert(filterGap>=10,'Отступ перед фильтром уровня при '+width+' px: '+filterGap);
   await filter.selectOption('10');
   assert.equal(await bard.locator('.lvl-tbl tbody tr:not([hidden])').count(),1);
   assert.equal(await summary.locator('.ar-level-feature dd').textContent(),layout.features);
